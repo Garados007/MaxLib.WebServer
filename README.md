@@ -256,7 +256,7 @@ bounds how long a client is given to actually send its request in the first plac
 
 - **`MaxContentLength`** (default 100 MB) is the body size every request is accepted under
   without further checks. A request whose `Content-Length` exceeds it is rejected with
-  `413 Request Entity Too Large` - unless you set `ContentLengthLimitExceeded`.
+  `413 Content Too Large` - unless you set `ContentLengthLimitExceeded`.
 - **`ContentLengthLimitExceeded`** is an optional callback invoked with the current request and
   its declared `Content-Length` whenever `MaxContentLength` is exceeded. Return a higher limit to
   apply for just that request (e.g. based on the route or authenticated user), or `null` to allow
