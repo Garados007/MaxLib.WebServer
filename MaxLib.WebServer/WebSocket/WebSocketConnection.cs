@@ -114,25 +114,49 @@ namespace MaxLib.WebServer.WebSocket
         /// </summary>
         public async Task HandshakeFinished()
         {
+            using var stopPing = new CancellationTokenSource();
             var receiver = Task.Run(ReceiveLoop);
+            var pinger = Task.Run(() => PingLoop(PingInterval, stopPing.Token));
 
-            // ping
-            var pinger = Task.Run(async () =>
+            try
             {
-                while (!SendCloseSignal)
-                {
-                    await Task.Delay(TimeSpan.FromSeconds(10)).ConfigureAwait(false);
-                    if (SendCloseSignal)
-                        break;
-                    await SendFrame(new Frame
-                    {
-                        OpCode = OpCode.Ping
-                    }).ConfigureAwait(false);
-                }
-            });
-
-            await Task.WhenAll(receiver, pinger).ConfigureAwait(false);
+                await receiver.ConfigureAwait(false);
+            }
+            finally
+            {
+                // once nothing is read anymore the connection is done: end the ping wait right
+                // away instead of letting Closed wait for the rest of the interval
+                await stopPing.CancelAsync().ConfigureAwait(false);
+                await pinger.ConfigureAwait(false);
+            }
             Closed?.Invoke(this, EventArgs.Empty);
+        }
+
+        /// <summary>
+        /// The time between two pings sent by <see cref="HandshakeFinished" />. Exposed
+        /// (<c>internal</c>) so tests can change it.
+        /// </summary>
+        internal TimeSpan PingInterval { get; set; } = TimeSpan.FromSeconds(10);
+
+        private async Task PingLoop(TimeSpan interval, CancellationToken stop)
+        {
+            while (!SendCloseSignal)
+            {
+                try
+                {
+                    await Task.Delay(interval, stop).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
+                if (SendCloseSignal)
+                    break;
+                await SendFrame(new Frame
+                {
+                    OpCode = OpCode.Ping
+                }).ConfigureAwait(false);
+            }
         }
 
         /// <summary>

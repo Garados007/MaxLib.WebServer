@@ -648,5 +648,28 @@ namespace MaxLib.WebServer.Test.WebSocket
             Assert.AreEqual(1, sent.Count);
             Assert.AreEqual(CloseReason.GoingAway, await DecodeSentCloseReasonAsync(output.ToArray()).ConfigureAwait(false));
         }
+
+        [TestMethod]
+        [DataRow(true, DisplayName = "client close frame")]
+        [DataRow(false, DisplayName = "stream ends without close frame")]
+        public async Task TestClosedFiresWithoutWaitingForThePingInterval(bool sendCloseFrame)
+        {
+            var input = new MemoryStream(sendCloseFrame
+                ? await EncodeFrameAsync(OpCode.Close, true, ClosePayload(1000)).ConfigureAwait(false)
+                : Array.Empty<byte>());
+            var output = new MemoryStream();
+            var connection = new TestConnection(new WebServerTaskCreator.BidirectionalStream(input, output))
+            {
+                PingInterval = TimeSpan.FromMinutes(5),
+            };
+            var closed = new TaskCompletionSource();
+            connection.Closed += (_, _) => closed.TrySetResult();
+
+            var handshake = connection.HandshakeFinished();
+            var first = await Task.WhenAny(closed.Task, Task.Delay(TimeSpan.FromSeconds(10))).ConfigureAwait(false);
+
+            Assert.AreSame(closed.Task, first, "Closed must not wait for the next ping");
+            await handshake.ConfigureAwait(false);
+        }
     }
 }
