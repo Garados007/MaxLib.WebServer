@@ -80,7 +80,12 @@
         /// Die Antwort enthält eine Liste der verfügbaren Arten. Das „Location“-Header-Feld 
         /// enthält eventuell die Adresse der vom Server bevorzugten Repräsentation.
         /// </summary>
-        MultipleChoises = 300,
+        MultipleChoices = 300,
+        /// <summary>
+        /// Misspelled alias of <see cref="MultipleChoices"/>, kept for compatibility.
+        /// </summary>
+        [System.Obsolete("Use HttpStateCode.MultipleChoices instead. This misspelled alias will be removed in the next major version.")]
+        MultipleChoises = MultipleChoices,
         /// <summary>
         /// 301 - Die angeforderte Ressource steht ab sofort unter der im 
         /// „Location“-Header-Feld angegebenen Adresse bereit (auch Redirect genannt). 
@@ -315,7 +320,12 @@
         /// Antwort kann den Client auf einen Zeitpunkt hinweisen, zu dem die Anfrage 
         /// eventuell bearbeitet werden könnte.
         /// </summary>
-        ServiceUnavaible = 503,
+        ServiceUnavailable = 503,
+        /// <summary>
+        /// Misspelled alias of <see cref="ServiceUnavailable"/>, kept for compatibility.
+        /// </summary>
+        [System.Obsolete("Use HttpStateCode.ServiceUnavailable instead. This misspelled alias will be removed in the next major version.")]
+        ServiceUnavaible = ServiceUnavailable,
         /// <summary>
         /// 504 - Der Server konnte seine Funktion als Gateway oder Proxy nicht 
         /// erfüllen, weil er innerhalb einer festgelegten Zeitspanne keine Antwort 
