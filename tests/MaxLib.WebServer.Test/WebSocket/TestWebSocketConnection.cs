@@ -21,6 +21,12 @@ namespace MaxLib.WebServer.Test.WebSocket
         public List<Frame> ReceivedFrames { get; } = new();
         public List<(CloseReason? Reason, string? Info)> ReceivedCloses { get; } = new();
 
+        /// <summary>
+        /// Optional extra work for <see cref="ReceiveClose" />, e.g. to close the connection from
+        /// the override like application code may do.
+        /// </summary>
+        public Func<TestConnection, Task>? OnReceiveClose { get; set; }
+
         public TestConnection(Stream stream) : base(stream) { }
 
         public Task Send(Frame frame) => SendFrame(frame);
@@ -28,7 +34,7 @@ namespace MaxLib.WebServer.Test.WebSocket
         protected override Task ReceiveClose(CloseReason? reason, string? info)
         {
             ReceivedCloses.Add((reason, info));
-            return Task.CompletedTask;
+            return OnReceiveClose?.Invoke(this) ?? Task.CompletedTask;
         }
 
         protected override Task ReceivedFrame(Frame frame)
@@ -563,6 +569,84 @@ namespace MaxLib.WebServer.Test.WebSocket
             Assert.IsNull(result);
             Assert.AreEqual(2, queue.Count,
                 "a rejected queue is left untouched for the caller to still inspect");
+        }
+
+        private static byte[] ClosePayload(ushort code)
+        {
+            var payload = new byte[2];
+            Frame.ToNetworkByteOrder(BitConverter.GetBytes(code), payload);
+            return payload;
+        }
+
+        private static async Task<List<Frame>> DecodeSentFramesAsync(byte[] sent)
+        {
+            var frames = new List<Frame>();
+            using var stream = new MemoryStream(sent);
+            for (var frame = await Frame.TryRead(stream).ConfigureAwait(false); frame != null;
+                frame = await Frame.TryRead(stream).ConfigureAwait(false))
+                frames.Add(frame);
+            return frames;
+        }
+
+        [TestMethod]
+        [DataRow((ushort)1000, CloseReason.NormalClose)]
+        [DataRow((ushort)1001, CloseReason.GoingAway)]
+        [DataRow((ushort)4000, (CloseReason)4000)]
+        [DataRow((ushort)1005, CloseReason.ProtocolError)]
+        [DataRow((ushort)1006, CloseReason.ProtocolError)]
+        [DataRow((ushort)999, CloseReason.ProtocolError)]
+        public async Task TestReceiveLoopAnswersAClientCloseFrame(ushort clientCode, CloseReason expectedReply)
+        {
+            // RFC 6455 §5.5.1: a Close frame must be answered with a Close frame, typically
+            // echoing the status code; codes that must not be sent are answered with 1002
+            var input = new MemoryStream(await EncodeFrameAsync(OpCode.Close, true, ClosePayload(clientCode))
+                .ConfigureAwait(false));
+            var output = new MemoryStream();
+            var connection = new TestConnection(new WebServerTaskCreator.BidirectionalStream(input, output));
+
+            await connection.ReceiveLoop().ConfigureAwait(false);
+
+            Assert.AreEqual(1, connection.ReceivedCloses.Count);
+            Assert.IsTrue(connection.SendCloseSignal);
+            var sent = await DecodeSentFramesAsync(output.ToArray()).ConfigureAwait(false);
+            Assert.AreEqual(1, sent.Count);
+            Assert.AreEqual(expectedReply, await DecodeSentCloseReasonAsync(output.ToArray()).ConfigureAwait(false));
+        }
+
+        [TestMethod]
+        public async Task TestReceiveLoopAnswersAnEmptyClientCloseFrameWithAnEmptyCloseFrame()
+        {
+            // no status code from the client: 1005 must not be sent, so the reply has no body
+            var input = new MemoryStream(await EncodeFrameAsync(OpCode.Close, true, Array.Empty<byte>())
+                .ConfigureAwait(false));
+            var output = new MemoryStream();
+            var connection = new TestConnection(new WebServerTaskCreator.BidirectionalStream(input, output));
+
+            await connection.ReceiveLoop().ConfigureAwait(false);
+
+            var sent = await DecodeSentFramesAsync(output.ToArray()).ConfigureAwait(false);
+            Assert.AreEqual(1, sent.Count);
+            Assert.AreEqual(OpCode.Close, sent[0].OpCode);
+            Assert.AreEqual(0, sent[0].Payload.Length);
+        }
+
+        [TestMethod]
+        public async Task TestReceiveLoopDoesNotAnswerACloseFrameTwiceWhenTheOverrideAlreadyClosed()
+        {
+            // existing code that calls Close() from ReceiveClose keeps its own close reason
+            var input = new MemoryStream(await EncodeFrameAsync(OpCode.Close, true, ClosePayload(1000))
+                .ConfigureAwait(false));
+            var output = new MemoryStream();
+            var connection = new TestConnection(new WebServerTaskCreator.BidirectionalStream(input, output))
+            {
+                OnReceiveClose = c => c.Close(CloseReason.GoingAway),
+            };
+
+            await connection.ReceiveLoop().ConfigureAwait(false);
+
+            var sent = await DecodeSentFramesAsync(output.ToArray()).ConfigureAwait(false);
+            Assert.AreEqual(1, sent.Count);
+            Assert.AreEqual(CloseReason.GoingAway, await DecodeSentCloseReasonAsync(output.ToArray()).ConfigureAwait(false));
         }
     }
 }
