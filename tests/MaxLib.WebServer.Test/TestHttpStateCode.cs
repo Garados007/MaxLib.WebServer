@@ -8,14 +8,20 @@ namespace MaxLib.WebServer.Test
     {
         [TestMethod]
         [DataRow(HttpStateCode.MultipleChoices, 300)]
+        [DataRow(HttpStateCode.ContentTooLarge, 413)]
+        [DataRow(HttpStateCode.UriTooLong, 414)]
+        [DataRow(HttpStateCode.RangeNotSatisfiable, 416)]
+        [DataRow(HttpStateCode.MisdirectedRequest, 421)]
+        [DataRow(HttpStateCode.UnprocessableContent, 422)]
+        [DataRow(HttpStateCode.TooEarly, 425)]
         [DataRow(HttpStateCode.ServiceUnavailable, 503)]
-        public void TestCorrectlySpelledMembersHaveTheirStatusCodes(HttpStateCode code, int expected)
+        public void TestCorrectlyNamedMembersHaveTheirStatusCodes(HttpStateCode code, int expected)
         {
             Assert.AreEqual(expected, (int)code);
         }
 
         [TestMethod]
-        public void TestMisspelledMembersStayCompatibleAliases()
+        public void TestFormerMemberNamesStayCompatibleAliases()
         {
             // existing 5.0 callers keep compiling and get the same value and reason phrase
             var sender = new HttpSender();
@@ -23,6 +29,12 @@ namespace MaxLib.WebServer.Test
             var aliases = new (HttpStateCode Old, HttpStateCode New)[]
             {
                 (HttpStateCode.MultipleChoises, HttpStateCode.MultipleChoices),
+                (HttpStateCode.RequestEntityTooLarge, HttpStateCode.ContentTooLarge),
+                (HttpStateCode.RequestUrlTooLong, HttpStateCode.UriTooLong),
+                (HttpStateCode.RequestedRangeNotSatisfiable, HttpStateCode.RangeNotSatisfiable),
+                (HttpStateCode.ThereAreTooManyConnectionsFromYourInternetAddress, HttpStateCode.MisdirectedRequest),
+                (HttpStateCode.UnprocessableEntity, HttpStateCode.UnprocessableContent),
+                (HttpStateCode.UnorderedCollection, HttpStateCode.TooEarly),
                 (HttpStateCode.ServiceUnavaible, HttpStateCode.ServiceUnavailable),
             };
 #pragma warning restore CS0618

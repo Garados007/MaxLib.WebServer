@@ -213,12 +213,22 @@
         /// hinweisen, dass die Anfrage eventuell zu einem späteren Zeitpunkt bearbeitet 
         /// werden könnte.
         /// </summary>
-        RequestEntityTooLarge = 413,
+        ContentTooLarge = 413,
         /// <summary>
-        /// 414 - Die URL der Anfrage war zu lang. Ursache ist oft eine Endlosschleife 
+        /// Former name of <see cref="ContentTooLarge"/>, kept for compatibility.
+        /// </summary>
+        [System.Obsolete("Use HttpStateCode.ContentTooLarge (the RFC 9110 name) instead. This alias will be removed in the next major version.")]
+        RequestEntityTooLarge = ContentTooLarge,
+        /// <summary>
+        /// 414 - Die URL der Anfrage war zu lang. Ursache ist oft eine Endlosschleife
         /// aus Redirects.
         /// </summary>
-        RequestUrlTooLong = 414,
+        UriTooLong = 414,
+        /// <summary>
+        /// Former name of <see cref="UriTooLong"/>, kept for compatibility.
+        /// </summary>
+        [System.Obsolete("Use HttpStateCode.UriTooLong (the RFC 9110 name) instead. This alias will be removed in the next major version.")]
+        RequestUrlTooLong = UriTooLong,
         /// <summary>
         /// 415 - Der Inhalt der Anfrage wurde mit ungültigem oder nicht erlaubtem 
         /// Medientyp übermittelt.
@@ -228,7 +238,12 @@
         /// 416 - Der angeforderte Teil einer Ressource war ungültig oder steht auf 
         /// dem Server nicht zur Verfügung.
         /// </summary>
-        RequestedRangeNotSatisfiable = 416,
+        RangeNotSatisfiable = 416,
+        /// <summary>
+        /// Former name of <see cref="RangeNotSatisfiable"/>, kept for compatibility.
+        /// </summary>
+        [System.Obsolete("Use HttpStateCode.RangeNotSatisfiable (the RFC 9110 name) instead. This alias will be removed in the next major version.")]
+        RequestedRangeNotSatisfiable = RangeNotSatisfiable,
         /// <summary>
         /// 417 - Verwendet im Zusammenhang mit einem „Expect“-Header-Feld. Das im 
         /// „Expect“-Header-Feld geforderte Verhalten des Servers kann nicht erfüllt 
@@ -252,17 +267,30 @@
         /// </summary>
         PolicyNotFulfilled = 420,
         /// <summary>
-        /// 421 - Verwendet, wenn die Verbindungshöchstzahl überschritten wird. 
-        /// Ursprünglich wurde dieser Code in W3C PEP (Working Draft 21. November 
-        /// 1997) vorgeschlagen, um auf den Fehler „Bad Mapping“ hinzuweisen.
+        /// 421 - Die Anfrage wurde an einen Server gerichtet, der keine Antwort für
+        /// die Kombination aus Schema und Authority der Ziel-URI erzeugen kann
+        /// (RFC 9110). Der Client kann die Anfrage über eine andere Verbindung
+        /// wiederholen.
         /// </summary>
-        ThereAreTooManyConnectionsFromYourInternetAddress = 421,
+        MisdirectedRequest = 421,
         /// <summary>
-        /// 422 - Verwendet, wenn weder die Rückgabe von Statuscode 415 noch 400 
-        /// gerechtfertigt wäre, eine Verarbeitung der Anfrage jedoch zum Beispiel 
+        /// Former name of <see cref="MisdirectedRequest"/>, kept for compatibility.
+        /// Clients interpret 421 as <see cref="MisdirectedRequest"/>, not as a
+        /// connection limit.
+        /// </summary>
+        [System.Obsolete("Use HttpStateCode.MisdirectedRequest (the RFC 9110 name) instead. This alias will be removed in the next major version.")]
+        ThereAreTooManyConnectionsFromYourInternetAddress = MisdirectedRequest,
+        /// <summary>
+        /// 422 - Verwendet, wenn weder die Rückgabe von Statuscode 415 noch 400
+        /// gerechtfertigt wäre, eine Verarbeitung der Anfrage jedoch zum Beispiel
         /// wegen semantischer Fehler abgelehnt wird.
         /// </summary>
-        UnprocessableEntity = 422,
+        UnprocessableContent = 422,
+        /// <summary>
+        /// Former name of <see cref="UnprocessableContent"/>, kept for compatibility.
+        /// </summary>
+        [System.Obsolete("Use HttpStateCode.UnprocessableContent (the RFC 9110 name) instead. This alias will be removed in the next major version.")]
+        UnprocessableEntity = UnprocessableContent,
         /// <summary>
         /// 423 - Die angeforderte Ressource ist zurzeit gesperrt.
         /// </summary>
@@ -273,11 +301,16 @@
         /// </summary>
         FailedDependency = 424,
         /// <summary>
-        /// 425 - In den Entwürfen von WebDav Advanced Collections definiert, aber 
-        /// nicht im „Web Distributed Authoring and Versioning (WebDAV) Ordered 
-        /// Collections Protocol“.
+        /// 425 - Der Server lehnt es ab, eine Anfrage zu verarbeiten, die
+        /// möglicherweise wiederholt wird, zum Beispiel TLS-Early-Data (RFC 8470).
         /// </summary>
-        UnorderedCollection = 425,
+        TooEarly = 425,
+        /// <summary>
+        /// Former name of <see cref="TooEarly"/>, kept for compatibility. The name
+        /// comes from a WebDAV draft that never became a standard.
+        /// </summary>
+        [System.Obsolete("Use HttpStateCode.TooEarly (the registered name, RFC 8470) instead. This alias will be removed in the next major version.")]
+        UnorderedCollection = TooEarly,
         /// <summary>
         /// 426 - Der Client sollte auf Transport Layer Security (TLS/1.0) umschalten.
         /// </summary>

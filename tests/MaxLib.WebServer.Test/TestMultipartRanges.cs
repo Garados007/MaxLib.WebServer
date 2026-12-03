@@ -73,7 +73,7 @@ namespace MaxLib.WebServer.Test
 
             using var ranges = new MultipartRanges(baseStream, request, response, null);
 
-            Assert.AreEqual(HttpStateCode.RequestedRangeNotSatisfiable, response.StatusCode);
+            Assert.AreEqual(HttpStateCode.RangeNotSatisfiable, response.StatusCode);
         }
 
         [TestMethod]

@@ -98,7 +98,7 @@ namespace MaxLib.WebServer
                         valid = false;
                 if (!valid)
                 {
-                    response.StatusCode = HttpStateCode.RequestedRangeNotSatisfiable;
+                    response.StatusCode = HttpStateCode.RangeNotSatisfiable;
                     return;
                 }
                 FormatRanges();
