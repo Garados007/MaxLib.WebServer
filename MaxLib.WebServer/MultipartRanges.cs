@@ -179,18 +179,25 @@ namespace MaxLib.WebServer
             var b = new byte[8];
             new Random().NextBytes(b);
             var boundary = BitConverter.ToString(b).Replace("-", "", StringComparison.Ordinal);
+            // each part carries the resource's own type, so read it before it is replaced
+            var partMimeType = MimeType;
             base.MimeType = WebServer.MimeType.MultipartByteranges + "; boundary=" + boundary;
             response.StatusCode = HttpStateCode.PartialContent;
             var sb = new StringBuilder();
+            var first = true;
             foreach (var r in ranges)
             {
-                // multipart framing requires CRLF (RFC 2046), not the platform newline
+                // multipart framing requires CRLF (RFC 2046), not the platform newline. The CRLF
+                // before a delimiter belongs to the delimiter, so every part but the first needs one.
+                if (!first)
+                    sb.Append("\r\n");
+                first = false;
                 sb.Append("--");
                 sb.Append(boundary).Append("\r\n");
-                if (MimeType != null)
+                if (partMimeType != null)
                 {
                     sb.Append("Content-Type: ");
-                    sb.Append(MimeType).Append("\r\n");
+                    sb.Append(partMimeType).Append("\r\n");
                 }
                 sb.Append("Content-Range: ");
                 sb.Append(r.ToString(baseStream.Length)).Append("\r\n");
@@ -205,7 +212,7 @@ namespace MaxLib.WebServer
 #pragma warning restore CA2000
                 sb.Clear();
             }
-            sb.Append("--");
+            sb.Append("\r\n--");
             sb.Append(boundary);
             sb.Append("--");
             streams.Add(new HttpStringDataSource(sb.ToString()));
