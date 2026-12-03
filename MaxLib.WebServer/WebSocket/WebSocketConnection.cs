@@ -114,25 +114,49 @@ namespace MaxLib.WebServer.WebSocket
         /// </summary>
         public async Task HandshakeFinished()
         {
+            using var stopPing = new CancellationTokenSource();
             var receiver = Task.Run(ReceiveLoop);
+            var pinger = Task.Run(() => PingLoop(PingInterval, stopPing.Token));
 
-            // ping
-            var pinger = Task.Run(async () =>
+            try
             {
-                while (!SendCloseSignal)
-                {
-                    await Task.Delay(TimeSpan.FromSeconds(10)).ConfigureAwait(false);
-                    if (SendCloseSignal)
-                        break;
-                    await SendFrame(new Frame
-                    {
-                        OpCode = OpCode.Ping
-                    }).ConfigureAwait(false);
-                }
-            });
-
-            await Task.WhenAll(receiver, pinger).ConfigureAwait(false);
+                await receiver.ConfigureAwait(false);
+            }
+            finally
+            {
+                // once nothing is read anymore the connection is done: end the ping wait right
+                // away instead of letting Closed wait for the rest of the interval
+                await stopPing.CancelAsync().ConfigureAwait(false);
+                await pinger.ConfigureAwait(false);
+            }
             Closed?.Invoke(this, EventArgs.Empty);
+        }
+
+        /// <summary>
+        /// The time between two pings sent by <see cref="HandshakeFinished" />. Exposed
+        /// (<c>internal</c>) so tests can change it.
+        /// </summary>
+        internal TimeSpan PingInterval { get; set; } = TimeSpan.FromSeconds(10);
+
+        private async Task PingLoop(TimeSpan interval, CancellationToken stop)
+        {
+            while (!SendCloseSignal)
+            {
+                try
+                {
+                    await Task.Delay(interval, stop).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
+                if (SendCloseSignal)
+                    break;
+                await SendFrame(new Frame
+                {
+                    OpCode = OpCode.Ping
+                }).ConfigureAwait(false);
+            }
         }
 
         /// <summary>
@@ -248,6 +272,10 @@ namespace MaxLib.WebServer.WebSocket
                         }
                         ReceivedCloseSignal = true;
                         await ReceiveClose(reason, info).ConfigureAwait(false);
+                        // RFC 6455 §5.5.1: a Close frame must be answered with a Close frame. Skipped
+                        // if one was already sent, e.g. by the ReceiveClose override.
+                        if (!SendCloseSignal)
+                            await ReplyToClose(reason).ConfigureAwait(false);
                         break;
                     case OpCode.Ping:
                         frame.OpCode = OpCode.Pong;
@@ -304,6 +332,24 @@ namespace MaxLib.WebServer.WebSocket
                 }
             }
         }
+
+        /// <summary>
+        /// Answers a received Close frame. Echoes the client's status code as RFC 6455 §5.5.1
+        /// suggests, sends an empty Close frame if the client gave none, and answers a status code
+        /// that must not appear on the wire (RFC 6455 §7.4) with
+        /// <see cref="CloseReason.ProtocolError" />.
+        /// </summary>
+        private Task ReplyToClose(CloseReason? reason)
+        {
+            if (reason is null)
+                return SendFrame(new Frame { OpCode = OpCode.Close });
+            return Close(IsSendableCloseCode((ushort)reason.Value) ? reason.Value : CloseReason.ProtocolError);
+        }
+
+        // RFC 6455 §7.4.1/§7.4.2: 1004 is reserved, 1005, 1006 and 1015 must never be sent,
+        // 1016-2999 are unassigned and everything outside 1000-4999 is invalid
+        private static bool IsSendableCloseCode(ushort code)
+            => code is (>= 1000 and <= 1003) or (>= 1007 and <= 1014) or (>= 3000 and <= 4999);
 
         // RFC 6455 §5.2: the whole 0x8-0xF range is control opcodes, including unassigned ones
         private static bool IsControlFrame(OpCode opCode)
