@@ -56,6 +56,31 @@ namespace MaxLib.WebServer.Test.Services
         }
 
         [TestMethod]
+        public async Task TestHeaderLinesAreTerminatedWithCrLfOnEveryPlatform()
+        {
+            // RFC 9112 requires CRLF; Environment.NewLine is a bare LF on Linux/macOS
+            test.Response.HttpProtocol = HttpProtocolDefinition.HttpVersion1_1;
+            test.Response.StatusCode = HttpStateCode.OK;
+            test.Response.FieldContentType = MimeType.TextPlain;
+            test.Request.Cookie.AddedCookies.Add("test",
+                new HttpCookie.Cookie("test", "value"));
+            test.Task.Document.DataSources.Add(new HttpStringDataSource("body"));
+
+            using (var response = test.SetStream())
+            {
+                await new HttpSender().ProgressTask(test.Task).ConfigureAwait(false);
+
+                Assert.AreEqual(
+                    "HTTP/1.1 200 OK\r\n" +
+                    "Content-Type: text/plain\r\n" +
+                    "Set-Cookie: test=value;Path=\r\n" +
+                    "\r\n" +
+                    "body",
+                    Encoding.UTF8.GetString(response.ToArray()));
+            }
+        }
+
+        [TestMethod]
         public async Task TestSendingStripsCrLfFromHeaderNamesAndValues()
         {
             // A header value built from attacker-influenced text (e.g. a redirect Location)

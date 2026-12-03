@@ -184,16 +184,17 @@ namespace MaxLib.WebServer
             var sb = new StringBuilder();
             foreach (var r in ranges)
             {
+                // multipart framing requires CRLF (RFC 2046), not the platform newline
                 sb.Append("--");
-                sb.AppendLine(boundary);
+                sb.Append(boundary).Append("\r\n");
                 if (MimeType != null)
                 {
                     sb.Append("Content-Type: ");
-                    sb.AppendLine(MimeType);
+                    sb.Append(MimeType).Append("\r\n");
                 }
                 sb.Append("Content-Range: ");
-                sb.AppendLine(r.ToString(baseStream.Length));
-                sb.AppendLine();
+                sb.Append(r.ToString(baseStream.Length)).Append("\r\n");
+                sb.Append("\r\n");
                 streams.Add(new HttpStringDataSource(sb.ToString()));
 #pragma warning disable CA2000 // ownership transfers to the streams list, disposed by MultipartRanges.Dispose()
                 streams.Add(new HttpPartialSource(

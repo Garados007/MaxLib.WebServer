@@ -113,6 +113,8 @@ namespace MaxLib.WebServer.Services
 #pragma warning disable CA2000 // must not dispose: would close the still-needed connection stream, and StreamWriter's default no-BOM encoding must not be swapped just to add leaveOpen
                 var writer = new StreamWriter(stream);
 #pragma warning restore CA2000
+                // HTTP/1.1 framing requires CRLF (RFC 9112), not the platform newline
+                writer.NewLine = "\r\n";
                 await writer.WriteAsync(header.HttpProtocol).ConfigureAwait(false);
                 await writer.WriteAsync(" ").ConfigureAwait(false);
                 await writer.WriteAsync(((int)header.StatusCode).ToString(CultureInfo.InvariantCulture)).ConfigureAwait(false);

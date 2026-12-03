@@ -76,6 +76,36 @@ namespace MaxLib.WebServer.Test
             Assert.AreEqual(HttpStateCode.RequestedRangeNotSatisfiable, response.StatusCode);
         }
 
+        [TestMethod]
+        public async Task TestMultipartFramingUsesCrLfOnEveryPlatform()
+        {
+            // RFC 2046 requires CRLF; Environment.NewLine is a bare LF on Linux/macOS
+            var originalJoinGap = MultipartRanges.JoinGap;
+            try
+            {
+                MultipartRanges.JoinGap = 0;
+                var request = new HttpRequestHeader();
+                request.HeaderParameter["Range"] = "bytes=0-1,5-6";
+                var response = new HttpResponseHeader();
+                using var baseStream = new MemoryStream(Encoding.UTF8.GetBytes("0123456789"));
+                using var ranges = new MultipartRanges(baseStream, request, response, null);
+
+                using var destination = new MemoryStream();
+                await ranges.WriteStream(destination).ConfigureAwait(false);
+
+                var text = Encoding.UTF8.GetString(destination.ToArray());
+                StringAssert.Contains(text, "\r\n");
+                for (var i = 0; i < text.Length; ++i)
+                    if (text[i] == '\n')
+                        Assert.IsTrue(i > 0 && text[i - 1] == '\r',
+                            $"bare LF at offset {i} in: {text}");
+            }
+            finally
+            {
+                MultipartRanges.JoinGap = originalJoinGap;
+            }
+        }
+
         private static bool ContainsSubsequence(byte[] haystack, byte[] needle)
         {
             for (var i = 0; i <= haystack.Length - needle.Length; ++i)
