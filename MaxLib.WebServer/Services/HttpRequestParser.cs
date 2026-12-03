@@ -75,7 +75,7 @@ namespace MaxLib.WebServer.Services
         /// <summary>
         /// The maximum length the request method, url and http type combined are allowed to be. If
         /// this value exceeds this limit the parsing will be canceled and a <see
-        /// cref="HttpStateCode.RequestUrlTooLong" /> will be returned. Set this a negative value to
+        /// cref="HttpStateCode.UriTooLong" /> will be returned. Set this a negative value to
         /// disable this behavior. Default is 1 MB (1 000 000 byte). <br/>
         /// </summary>
         public long MaxUrlLength { get; set; } = 1_000_000; // 1 MB
@@ -94,7 +94,7 @@ namespace MaxLib.WebServer.Services
         /// <c>Content-Length</c> exceeds this value triggers that callback (if one is registered)
         /// to obtain a possibly higher limit for this specific request; if no callback is
         /// registered, or the limit it returns is still exceeded, the request is rejected with
-        /// <see cref="HttpStateCode.RequestEntityTooLarge" /> and its connection is closed (the
+        /// <see cref="HttpStateCode.ContentTooLarge" /> and its connection is closed (the
         /// client's body is never read, so the connection can't safely be reused). Set this to a
         /// negative value to disable this base limit. Default is 100 MB (100 000 000 byte).
         /// </summary>
@@ -384,7 +384,7 @@ namespace MaxLib.WebServer.Services
                 if (allowedLength != null && length > allowedLength.Value)
                 {
                     logger.LogError(HeaderEventId, "Request Entity Too Large");
-                    task.Response.StatusCode = HttpStateCode.RequestEntityTooLarge;
+                    task.Response.StatusCode = HttpStateCode.ContentTooLarge;
                     task.NextStage = ServerStage.CreateResponse;
                     // the client's body is never read, so leftover bytes would corrupt
                     // the next request on a reused connection
@@ -449,7 +449,7 @@ namespace MaxLib.WebServer.Services
                 var headerToken = headerTimeoutSource?.Token ?? CancellationToken.None;
 
                 // read first header line
-                var line = await ReadLine(task, reader, MaxUrlLength, HttpStateCode.RequestUrlTooLong, headerToken)
+                var line = await ReadLine(task, reader, MaxUrlLength, HttpStateCode.UriTooLong, headerToken)
                     .ConfigureAwait(false);
                 if (line == null)
                     return;

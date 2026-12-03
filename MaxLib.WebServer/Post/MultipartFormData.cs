@@ -158,7 +158,7 @@ namespace MaxLib.WebServer.Post
         /// limit while still being expensive to process, since each part carries its own
         /// object/dictionary/regex overhead regardless of how few raw bytes it represents.
         /// Exceeding this rejects the request with <see
-        /// cref="HttpStateCode.RequestEntityTooLarge" />. Set this to a negative value to
+        /// cref="HttpStateCode.ContentTooLarge" />. Set this to a negative value to
         /// disable this check. Default is 10,000.
         /// </summary>
         public static int MaximumPartCount { get; set; } = 10_000;
@@ -241,7 +241,7 @@ namespace MaxLib.WebServer.Post
                     // reject before spending any work parsing this (excess) part's headers
                     // or content - a huge part count is itself the attack, regardless of
                     // how small each individual part is
-                    task.Response.StatusCode = HttpStateCode.RequestEntityTooLarge;
+                    task.Response.StatusCode = HttpStateCode.ContentTooLarge;
                     task.NextStage = ServerStage.CreateResponse;
                     await content.DiscardAsync().ConfigureAwait(false);
                     return;

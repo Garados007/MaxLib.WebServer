@@ -3,354 +3,371 @@
     public enum HttpStateCode
     {
         /// <summary>
-        /// 100 - Die laufende Anfrage an den Server wurde noch nicht zurückgewiesen. 
-        /// (Wird im Zusammenhang mit dem „Expect 100-continue“-Header-Feld verwendet.) 
-        /// Der Client kann nun mit der potentiell sehr großen Anfrage fortfahren.
+        /// 100 - The request has not been rejected by the server so far. Used together
+        /// with the "Expect: 100-continue" header field: the client may now continue
+        /// sending its potentially very large request.
         /// </summary>
         Continue = 100,
         /// <summary>
-        /// 101 - Wird verwendet, wenn der Server eine Anfrage mit gesetztem 
-        /// „Upgrade“-Header-Feld empfangen hat und mit dem Wechsel zu einem anderen 
-        /// Protokoll einverstanden ist. Anwendung findet dieser Status-Code beispielsweise 
-        /// im Wechsel von HTTP zu WebSocket.
+        /// 101 - The server received a request with an "Upgrade" header field and
+        /// agrees to switch to another protocol, for example from HTTP to WebSocket.
         /// </summary>
         SwitchingProtocols = 101,
         /// <summary>
-        /// 102 - Wird verwendet, um ein Timeout zu vermeiden, während der Server eine 
-        /// zeitintensive Anfrage bearbeitet.
+        /// 102 - Sent to avoid a timeout while the server processes a long-running
+        /// request.
         /// </summary>
         Processing = 102,
         /// <summary>
-        /// 200 - Die Anfrage wurde erfolgreich bearbeitet und das Ergebnis der Anfrage 
-        /// wird in der Antwort übertragen.
+        /// 200 - The request succeeded and the response carries its result.
         /// </summary>
         OK = 200,
         /// <summary>
-        /// 201 - Die Anfrage wurde erfolgreich bearbeitet. Die angeforderte Ressource 
-        /// wurde vor dem Senden der Antwort erstellt. Das „Location“-Header-Feld enthält 
-        /// eventuell die Adresse der erstellten Ressource.
+        /// 201 - The request succeeded and the requested resource was created before
+        /// the response was sent. The "Location" header field may contain the address
+        /// of the created resource.
         /// </summary>
         Created = 201,
         /// <summary>
-        /// 202 - Die Anfrage wurde akzeptiert, wird aber zu einem späteren Zeitpunkt 
-        /// ausgeführt. Das Gelingen der Anfrage kann nicht garantiert werden.
+        /// 202 - The request was accepted but will be processed later. Its success
+        /// cannot be guaranteed.
         /// </summary>
         Accepted = 202,
         /// <summary>
-        /// 203 - Die Anfrage wurde bearbeitet, das Ergebnis ist aber nicht unbedingt 
-        /// vollständig und aktuell.
+        /// 203 - The request was processed, but the result is not necessarily complete
+        /// or up to date.
         /// </summary>
         NonAuthoritativeInformation = 203,
         /// <summary>
-        /// 204 - Die Anfrage wurde erfolgreich durchgeführt, die Antwort enthält 
-        /// jedoch bewusst keine Daten.
+        /// 204 - The request succeeded, but the response intentionally contains no data.
         /// </summary>
         NoContent = 204,
         /// <summary>
-        /// 205 - Die Anfrage wurde erfolgreich durchgeführt; der Client soll das 
-        /// Dokument neu aufbauen und Formulareingaben zurücksetzen.
+        /// 205 - The request succeeded; the client should reset the document view and
+        /// clear form inputs.
         /// </summary>
         ResetContent = 205,
         /// <summary>
-        /// 206 - Der angeforderte Teil wurde erfolgreich übertragen (wird im 
-        /// Zusammenhang mit einem „Content-Range“-Header-Feld oder dem Content-Type 
-        /// multipart/byteranges verwendet). Kann einen Client über Teil-Downloads 
-        /// informieren (wird zum Beispiel von Wget genutzt, um den Downloadfortschritt 
-        /// zu überwachen oder einen Download in mehrere Streams aufzuteilen).
+        /// 206 - The requested part was transferred successfully. Used together with a
+        /// "Content-Range" header field or the multipart/byteranges content type. Lets
+        /// clients download in parts, for example to resume a download or to split it
+        /// into several streams.
         /// </summary>
         PartialContent = 206,
         /// <summary>
-        /// 207 - Die Antwort enthält ein XML-Dokument, das mehrere Statuscodes zu 
-        /// unabhängig voneinander durchgeführten Operationen enthält.
+        /// 207 - The response contains an XML document with several status codes for
+        /// operations that were carried out independently of each other (WebDAV).
         /// </summary>
         MultiStatus = 207,
         /// <summary>
-        /// 208 - WebDAV RFC 5842 – Die Mitglieder einer WebDAV-Bindung wurden bereits 
-        /// zuvor aufgezählt und sind in dieser Anfrage nicht mehr vorhanden.
+        /// 208 - WebDAV, RFC 5842: the members of a WebDAV binding were already listed
+        /// earlier in this response and are not repeated.
         /// </summary>
         AlreadyReported = 208,
         /// <summary>
-        /// 226 - RFC 3229 – Der Server hat eine GET-Anforderung für die Ressource 
-        /// erfüllt, die Antwort ist eine Darstellung des Ergebnisses von einem oder 
-        /// mehreren Instanz-Manipulationen, bezogen auf die aktuelle Instanz.
+        /// 226 - RFC 3229: the server fulfilled a GET request for the resource, and the
+        /// response represents the result of one or more instance manipulations applied
+        /// to the current instance.
         /// </summary>
         IMUsed = 226,
         /// <summary>
-        /// 300 - Die angeforderte Ressource steht in verschiedenen Arten zur Verfügung. 
-        /// Die Antwort enthält eine Liste der verfügbaren Arten. Das „Location“-Header-Feld 
-        /// enthält eventuell die Adresse der vom Server bevorzugten Repräsentation.
+        /// 300 - The requested resource is available in several representations. The
+        /// response contains a list of them. The "Location" header field may contain
+        /// the address of the representation the server prefers.
         /// </summary>
-        MultipleChoises = 300,
+        MultipleChoices = 300,
         /// <summary>
-        /// 301 - Die angeforderte Ressource steht ab sofort unter der im 
-        /// „Location“-Header-Feld angegebenen Adresse bereit (auch Redirect genannt). 
-        /// Die alte Adresse ist nicht länger gültig.
+        /// Misspelled alias of <see cref="MultipleChoices"/>, kept for compatibility.
+        /// </summary>
+        [System.Obsolete("Use HttpStateCode.MultipleChoices instead. This misspelled alias will be removed in the next major version.")]
+        MultipleChoises = MultipleChoices,
+        /// <summary>
+        /// 301 - The requested resource is now available at the address given in the
+        /// "Location" header field (a redirect). The old address is no longer valid.
         /// </summary>
         MovedPermanently = 301,
         /// <summary>
-        /// 302 - Die angeforderte Ressource steht vorübergehend unter der im 
-        /// „Location“-Header-Feld angegebenen Adresse bereit. Die alte Adresse 
-        /// bleibt gültig. Die Browser folgen meist mit einem GET, auch wenn der 
-        /// ursprüngliche Request ein POST war. Wird in HTTP/1.1 je nach Anwendungsfall 
-        /// durch die Statuscodes 303 bzw. 307 ersetzt. 
+        /// 302 - The requested resource is temporarily available at the address given
+        /// in the "Location" header field. The old address stays valid. Browsers
+        /// usually follow with a GET, even if the original request was a POST. In
+        /// HTTP/1.1, 303 or 307 should be used instead, depending on the use case.
         /// </summary>
         Found = 302,
         /// <summary>
-        /// 303 - Die Antwort auf die durchgeführte Anfrage lässt sich unter der im 
-        /// „Location“-Header-Feld angegebenen Adresse beziehen. Der Browser soll mit 
-        /// einem GET folgen, auch wenn der ursprüngliche Request ein POST war.
+        /// 303 - The response to the request can be retrieved from the address given
+        /// in the "Location" header field. The client should follow with a GET, even
+        /// if the original request was a POST.
         /// </summary>
         SeeOther = 303,
         /// <summary>
-        /// 304 - Der Inhalt der angeforderten Ressource hat sich seit der letzten 
-        /// Abfrage des Clients nicht verändert und wird deshalb nicht übertragen. 
-        /// Zu den Einzelheiten siehe Browser-Cache-Versionsvergleich.
+        /// 304 - The requested resource has not changed since the client last
+        /// requested it, so it is not transferred again (conditional requests and
+        /// caching).
         /// </summary>
         NotModified = 304,
         /// <summary>
-        /// 305 - Die angeforderte Ressource ist nur über einen Proxy erreichbar. 
-        /// Das „Location“-Header-Feld enthält die Adresse des Proxy.
+        /// 305 - The requested resource is only reachable through a proxy. The
+        /// "Location" header field contains the proxy's address. Deprecated.
         /// </summary>
         UseProxy = 305,
-        //306 ist reserviert und wird nicht mehr verwendet.
+        // 306 is reserved and no longer used.
         /// <summary>
-        /// 307 - Die angeforderte Ressource steht vorübergehend unter der im 
-        /// „Location“-Header-Feld angegebenen Adresse bereit. Die alte Adresse 
-        /// bleibt gültig. Der Browser soll mit derselben Methode folgen wie beim 
-        /// ursprünglichen Request (d. h. einem POST folgt ein POST). Dies ist der 
-        /// wesentliche Unterschied zu 302/303.
+        /// 307 - The requested resource is temporarily available at the address given
+        /// in the "Location" header field. The old address stays valid. The client
+        /// must follow with the same method as the original request (a POST is
+        /// followed by a POST). This is the main difference to 302 and 303.
         /// </summary>
         TemporaryRedirect = 307,
         /// <summary>
-        /// 308 - Experimentell eingeführt via RFC; die angeforderte Ressource steht ab 
-        /// sofort unter der im „Location“-Header-Feld angegebenen Adresse bereit, die 
-        /// alte Adresse ist nicht länger gültig. Der Browser soll mit derselben Methode 
-        /// folgen wie beim ursprünglichen Request (d. h. einem POST folgt ein POST). Dies 
-        /// ist der wesentliche Unterschied zu 302/303.
+        /// 308 - RFC 7538: the requested resource is now available at the address
+        /// given in the "Location" header field and the old address is no longer
+        /// valid. The client must follow with the same method as the original request
+        /// (a POST is followed by a POST). This is the main difference to 301.
         /// </summary>
         PermanentRedirect = 308,
         /// <summary>
-        /// 400 - Die Anfrage-Nachricht war fehlerhaft aufgebaut.
+        /// 400 - The request message was malformed.
         /// </summary>
         BadRequest = 400,
         /// <summary>
-        /// 401 - Die Anfrage kann nicht ohne gültige Authentifizierung durchgeführt 
-        /// werden. Wie die Authentifizierung durchgeführt werden soll, wird im 
-        /// „WWW-Authenticate“-Header-Feld der Antwort übermittelt.
+        /// 401 - The request cannot be carried out without valid authentication. The
+        /// "WWW-Authenticate" header field of the response says how to authenticate.
         /// </summary>
         Unauthorized = 401,
         /// <summary>
-        /// 402 - Übersetzt: Bezahlung benötigt. Dieser Status ist für zukünftige 
-        /// HTTP-Protokolle reserviert.
+        /// 402 - Payment required. This status is reserved for future use.
         /// </summary>
         PaymentRequired = 402,
         /// <summary>
-        /// 403 - Die Anfrage wurde mangels Berechtigung des Clients nicht durchgeführt. 
-        /// Diese Entscheidung wurde – anders als im Fall des Statuscodes 401 – unabhängig 
-        /// von Authentifizierungsinformationen getroffen, auch etwa wenn eine als HTTPS 
-        /// konfigurierte URL nur mit HTTP aufgerufen wurde.
+        /// 403 - The request was not carried out because the client lacks permission.
+        /// Unlike 401, this decision does not depend on authentication, for example
+        /// when a URL configured for HTTPS is requested over plain HTTP.
         /// </summary>
         Forbidden = 403,
         /// <summary>
-        /// 404 - Die angeforderte Ressource wurde nicht gefunden. Dieser Statuscode 
-        /// kann ebenfalls verwendet werden, um eine Anfrage ohne näheren Grund abzuweisen. 
-        /// Links, welche auf solche Fehlerseiten verweisen, werden auch als Tote Links 
-        /// bezeichnet.
+        /// 404 - The requested resource was not found. This status code can also be
+        /// used to reject a request without giving a reason.
         /// </summary>
         NotFound = 404,
         /// <summary>
-        /// 405 - Die Anfrage darf nur mit anderen HTTP-Methoden (zum Beispiel GET statt 
-        /// POST) gestellt werden. Gültige Methoden für die betreffende Ressource werden 
-        /// im „Allow“-Header-Feld der Antwort übermittelt.
+        /// 405 - The request must use a different HTTP method (for example GET instead
+        /// of POST). The "Allow" header field of the response lists the methods valid
+        /// for the resource.
         /// </summary>
         MethodNotAllowed = 405,
         /// <summary>
-        /// 406 - Die angeforderte Ressource steht nicht in der gewünschten Form zur 
-        /// Verfügung. Gültige „Content-Type“-Werte können in der Antwort übermittelt werden.
+        /// 406 - The requested resource is not available in the requested form. The
+        /// response may list valid "Content-Type" values.
         /// </summary>
         NotAcceptable = 406,
         /// <summary>
-        /// 407 - Analog zum Statuscode 401 ist hier zunächst eine Authentifizierung des 
-        /// Clients gegenüber dem verwendeten Proxy erforderlich. Wie die Authentifizierung 
-        /// durchgeführt werden soll, wird im „Proxy-Authenticate“-Header-Feld der Antwort 
-        /// übermittelt.
+        /// 407 - Like 401, but the client first has to authenticate with the proxy in
+        /// use. The "Proxy-Authenticate" header field of the response says how to
+        /// authenticate.
         /// </summary>
         ProxyAuthenticationRequired = 407,
         /// <summary>
-        /// 408 - Innerhalb der vom Server erlaubten Zeitspanne wurde keine vollständige 
-        /// Anfrage des Clients empfangen.
+        /// 408 - The server did not receive a complete request from the client within
+        /// the time it allows.
         /// </summary>
         RequestTimeOut = 408,
         /// <summary>
-        /// 409 - Die Anfrage wurde unter falschen Annahmen gestellt. Im Falle einer 
-        /// PUT-Anfrage kann dies zum Beispiel auf eine zwischenzeitliche Veränderung 
-        /// der Ressource durch Dritte zurückgehen.
+        /// 409 - The request conflicts with the current state of the resource. For a
+        /// PUT request this can be caused, for example, by someone else changing the
+        /// resource in the meantime.
         /// </summary>
         Conflict = 409,
         /// <summary>
-        /// 410 - Die angeforderte Ressource wird nicht länger bereitgestellt und wurde 
-        /// dauerhaft entfernt.
+        /// 410 - The requested resource is no longer available and was removed
+        /// permanently.
         /// </summary>
         Gone = 410,
         /// <summary>
-        /// 411 - Die Anfrage kann ohne ein „Content-Length“-Header-Feld nicht bearbeitet 
-        /// werden.
+        /// 411 - The request cannot be processed without a "Content-Length" header
+        /// field.
         /// </summary>
         LengthRequired = 411,
         /// <summary>
-        /// 412 - Eine in der Anfrage übertragene Voraussetzung, zum Beispiel in Form 
-        /// eines „If-Match“-Header-Felds, traf nicht zu.
+        /// 412 - A precondition sent with the request, for example in an "If-Match"
+        /// header field, was not met.
         /// </summary>
         PreconditionFailed = 412,
         /// <summary>
-        /// 413 - Die gestellte Anfrage war zu groß, um vom Server bearbeitet werden zu 
-        /// können. Ein „Retry-After“-Header-Feld in der Antwort kann den Client darauf 
-        /// hinweisen, dass die Anfrage eventuell zu einem späteren Zeitpunkt bearbeitet 
-        /// werden könnte.
+        /// 413 - The request was too large for the server to process. A "Retry-After"
+        /// header field in the response may tell the client that the request could be
+        /// processed at a later time.
         /// </summary>
-        RequestEntityTooLarge = 413,
+        ContentTooLarge = 413,
         /// <summary>
-        /// 414 - Die URL der Anfrage war zu lang. Ursache ist oft eine Endlosschleife 
-        /// aus Redirects.
+        /// Former name of <see cref="ContentTooLarge"/>, kept for compatibility.
         /// </summary>
-        RequestUrlTooLong = 414,
+        [System.Obsolete("Use HttpStateCode.ContentTooLarge (the RFC 9110 name) instead. This alias will be removed in the next major version.")]
+        RequestEntityTooLarge = ContentTooLarge,
         /// <summary>
-        /// 415 - Der Inhalt der Anfrage wurde mit ungültigem oder nicht erlaubtem 
-        /// Medientyp übermittelt.
+        /// 414 - The request URL was too long. A common cause is an endless redirect
+        /// loop.
+        /// </summary>
+        UriTooLong = 414,
+        /// <summary>
+        /// Former name of <see cref="UriTooLong"/>, kept for compatibility.
+        /// </summary>
+        [System.Obsolete("Use HttpStateCode.UriTooLong (the RFC 9110 name) instead. This alias will be removed in the next major version.")]
+        RequestUrlTooLong = UriTooLong,
+        /// <summary>
+        /// 415 - The request content was sent with an invalid or unsupported media
+        /// type.
         /// </summary>
         UnsupportedMediaType = 415,
         /// <summary>
-        /// 416 - Der angeforderte Teil einer Ressource war ungültig oder steht auf 
-        /// dem Server nicht zur Verfügung.
+        /// 416 - The requested part of the resource is invalid or not available on the
+        /// server.
         /// </summary>
-        RequestedRangeNotSatisfiable = 416,
+        RangeNotSatisfiable = 416,
         /// <summary>
-        /// 417 - Verwendet im Zusammenhang mit einem „Expect“-Header-Feld. Das im 
-        /// „Expect“-Header-Feld geforderte Verhalten des Servers kann nicht erfüllt 
-        /// werden.
+        /// Former name of <see cref="RangeNotSatisfiable"/>, kept for compatibility.
+        /// </summary>
+        [System.Obsolete("Use HttpStateCode.RangeNotSatisfiable (the RFC 9110 name) instead. This alias will be removed in the next major version.")]
+        RequestedRangeNotSatisfiable = RangeNotSatisfiable,
+        /// <summary>
+        /// 417 - Used together with an "Expect" header field: the server cannot meet
+        /// the behavior requested there.
         /// </summary>
         ExpectationFailed = 417,
         /// <summary>
-        /// 418 - Dieser Code ist als Aprilscherz der IETF zu verstehen, welcher 
-        /// näher unter RFC 2324, Hyper Text Coffee Pot Control Protocol, beschrieben 
-        /// ist. Innerhalb eines scherzhaften Protokolls zum Kaffeekochen zeigt er an, 
-        /// dass fälschlicherweise eine Teekanne anstatt einer Kaffeekanne verwendet wurde. 
-        /// Dieser Statuscode ist allerdings kein Bestandteil von HTTP, sondern lediglich 
-        /// von HTCPCP (Hyper Text Coffee Pot Control Protocol). Trotzdem ist dieser 
-        /// Scherz-Statuscode auf einigen Webseiten zu finden, real wird aber der 
-        /// Statuscode 200 gesendet.
+        /// 418 - An IETF April Fools' joke from RFC 2324, the Hyper Text Coffee Pot
+        /// Control Protocol (HTCPCP). In that joke protocol for making coffee, it says
+        /// that a teapot was used by mistake instead of a coffee pot. The code is not
+        /// part of HTTP, but some websites use it anyway.
         /// </summary>
         ImATeapot = 418,
         /// <summary>
-        /// 420 - In W3C PEP (Working Draft 21. November 1997) wird dieser Code 
-        /// vorgeschlagen, um mitzuteilen, dass eine Bedingung nicht erfüllt wurde.
+        /// 420 - Proposed in W3C PEP (Working Draft, 21 November 1997) to report that a
+        /// condition was not fulfilled. Not part of HTTP.
         /// </summary>
         PolicyNotFulfilled = 420,
         /// <summary>
-        /// 421 - Verwendet, wenn die Verbindungshöchstzahl überschritten wird. 
-        /// Ursprünglich wurde dieser Code in W3C PEP (Working Draft 21. November 
-        /// 1997) vorgeschlagen, um auf den Fehler „Bad Mapping“ hinzuweisen.
+        /// 421 - The request was sent to a server that cannot produce a response for
+        /// the combination of scheme and authority in the target URI (RFC 9110). The
+        /// client may retry the request over a different connection.
         /// </summary>
-        ThereAreTooManyConnectionsFromYourInternetAddress = 421,
+        MisdirectedRequest = 421,
         /// <summary>
-        /// 422 - Verwendet, wenn weder die Rückgabe von Statuscode 415 noch 400 
-        /// gerechtfertigt wäre, eine Verarbeitung der Anfrage jedoch zum Beispiel 
-        /// wegen semantischer Fehler abgelehnt wird.
+        /// Former name of <see cref="MisdirectedRequest"/>, kept for compatibility.
+        /// Clients interpret 421 as <see cref="MisdirectedRequest"/>, not as a
+        /// connection limit.
         /// </summary>
-        UnprocessableEntity = 422,
+        [System.Obsolete("Use HttpStateCode.MisdirectedRequest (the RFC 9110 name) instead. This alias will be removed in the next major version.")]
+        ThereAreTooManyConnectionsFromYourInternetAddress = MisdirectedRequest,
         /// <summary>
-        /// 423 - Die angeforderte Ressource ist zurzeit gesperrt.
+        /// 422 - Used when neither 415 nor 400 would be appropriate, but the request
+        /// is still rejected, for example because of semantic errors.
+        /// </summary>
+        UnprocessableContent = 422,
+        /// <summary>
+        /// Former name of <see cref="UnprocessableContent"/>, kept for compatibility.
+        /// </summary>
+        [System.Obsolete("Use HttpStateCode.UnprocessableContent (the RFC 9110 name) instead. This alias will be removed in the next major version.")]
+        UnprocessableEntity = UnprocessableContent,
+        /// <summary>
+        /// 423 - The requested resource is currently locked.
         /// </summary>
         Locked = 423,
         /// <summary>
-        /// 424 - Die Anfrage konnte nicht durchgeführt werden, weil sie das 
-        /// Gelingen einer vorherigen Anfrage voraussetzt.
+        /// 424 - The request could not be carried out because it depends on a previous
+        /// request that failed.
         /// </summary>
         FailedDependency = 424,
         /// <summary>
-        /// 425 - In den Entwürfen von WebDav Advanced Collections definiert, aber 
-        /// nicht im „Web Distributed Authoring and Versioning (WebDAV) Ordered 
-        /// Collections Protocol“.
+        /// 425 - The server refuses to process a request that might be replayed, for
+        /// example one sent as TLS early data (RFC 8470).
         /// </summary>
-        UnorderedCollection = 425,
+        TooEarly = 425,
         /// <summary>
-        /// 426 - Der Client sollte auf Transport Layer Security (TLS/1.0) umschalten.
+        /// Former name of <see cref="TooEarly"/>, kept for compatibility. The name
+        /// comes from a WebDAV draft that never became a standard.
+        /// </summary>
+        [System.Obsolete("Use HttpStateCode.TooEarly (the registered name, RFC 8470) instead. This alias will be removed in the next major version.")]
+        UnorderedCollection = TooEarly,
+        /// <summary>
+        /// 426 - The server refuses the request with the current protocol and will
+        /// only process it after the client upgrades to the protocol named in the
+        /// "Upgrade" header field of the response.
         /// </summary>
         UpgradeRequired = 426,
         /// <summary>
-        /// 428 - Für die Anfrage sind nicht alle Vorbedingungen erfüllt gewesen. 
-        /// Dieser Statuscode soll Probleme durch Race Conditions verhindern, indem 
-        /// eine Manipulation oder Löschen nur erfolgt, wenn der Client dies auf Basis 
-        /// einer aktuellen Ressource anfordert (Beispielsweise durch Mitliefern eines 
-        /// aktuellen ETag-Header).
+        /// 428 - The server requires the request to be conditional. This prevents lost
+        /// updates from race conditions: a change or deletion only happens if the
+        /// client bases it on the current state of the resource, for example by
+        /// sending the current ETag.
         /// </summary>
         PreconditionRequired = 428,
         /// <summary>
-        /// 429 - Der Client hat zu viele Anfragen in einem bestimmten Zeitraum gesendet.
+        /// 429 - The client sent too many requests within a given amount of time.
         /// </summary>
         TooManyRequests = 429,
         /// <summary>
-        /// 430 - Die Maximallänge eines Headerfelds oder des Gesamtheaders wurde 
-        /// überschritten.
+        /// 431 - A single header field or the header as a whole exceeded the maximum
+        /// length.
         /// </summary>
         RequestHeaderFieldsTooLarge = 431,
         /// <summary>
-        /// 500 - Dies ist ein „Sammel-Statuscode“ für unerwartete Serverfehler.
+        /// 500 - A generic status code for unexpected server errors.
         /// </summary>
         InternalServerError = 500,
         /// <summary>
-        /// 501 - Die Funktionalität, um die Anfrage zu bearbeiten, wird von diesem 
-        /// Server nicht bereitgestellt. Ursache ist zum Beispiel eine unbekannte oder 
-        /// nicht unterstützte HTTP-Methode.
+        /// 501 - The server does not provide the functionality needed to process the
+        /// request, for example because the HTTP method is unknown or unsupported.
         /// </summary>
         NotImplemented = 501,
         /// <summary>
-        /// 502 - Der Server konnte seine Funktion als Gateway oder Proxy nicht erfüllen, 
-        /// weil er seinerseits eine ungültige Antwort erhalten hat.
+        /// 502 - The server, acting as a gateway or proxy, received an invalid response
+        /// from the server behind it.
         /// </summary>
         BadGateway = 502,
         /// <summary>
-        /// 503 - Der Server steht temporär nicht zur Verfügung, zum Beispiel wegen 
-        /// Überlastung oder Wartungsarbeiten. Ein „Retry-After“-Header-Feld in der 
-        /// Antwort kann den Client auf einen Zeitpunkt hinweisen, zu dem die Anfrage 
-        /// eventuell bearbeitet werden könnte.
+        /// 503 - The server is temporarily unavailable, for example because of overload
+        /// or maintenance. A "Retry-After" header field in the response may tell the
+        /// client when the request could be processed.
         /// </summary>
-        ServiceUnavaible = 503,
+        ServiceUnavailable = 503,
         /// <summary>
-        /// 504 - Der Server konnte seine Funktion als Gateway oder Proxy nicht 
-        /// erfüllen, weil er innerhalb einer festgelegten Zeitspanne keine Antwort 
-        /// von seinerseits benutzten Servern oder Diensten erhalten hat.
+        /// Misspelled alias of <see cref="ServiceUnavailable"/>, kept for compatibility.
+        /// </summary>
+        [System.Obsolete("Use HttpStateCode.ServiceUnavailable instead. This misspelled alias will be removed in the next major version.")]
+        ServiceUnavaible = ServiceUnavailable,
+        /// <summary>
+        /// 504 - The server, acting as a gateway or proxy, did not receive a response
+        /// from the server or service behind it within the allowed time.
         /// </summary>
         GatewayTimeOut = 504,
         /// <summary>
-        /// 505 - Die benutzte HTTP-Version (gemeint ist die Zahl vor dem Punkt) wird 
-        /// vom Server nicht unterstützt oder abgelehnt.
+        /// 505 - The server does not support or refuses the HTTP major version used in
+        /// the request.
         /// </summary>
         HttpVersionNotSupported = 505,
         /// <summary>
-        /// 506 - Die Inhaltsvereinbarung der Anfrage ergibt einen Zirkelbezug.
+        /// 506 - Content negotiation for the request results in a circular reference.
         /// </summary>
         VariantAlsoNegotiates = 506,
         /// <summary>
-        /// 507 - Die Anfrage konnte nicht bearbeitet werden, weil der Speicherplatz 
-        /// des Servers dazu zurzeit nicht mehr ausreicht
+        /// 507 - The request could not be processed because the server currently does
+        /// not have enough storage space.
         /// </summary>
         InsufficientStorage = 507,
         /// <summary>
-        /// 508 -  	Die Operation wurde nicht ausgeführt, weil die Ausführung in 
-        /// eine Endlosschleife gelaufen wäre. Definiert in der Binding-Erweiterung 
-        /// für WebDAV gemäß RFC 5842, weil durch Bindings zyklische Pfade zu
-        /// WebDAV-Ressourcen entstehen können.
+        /// 508 - The operation was not carried out because it would have run into an
+        /// endless loop. Defined in the WebDAV binding extension (RFC 5842), because
+        /// bindings can create cyclic paths to WebDAV resources.
         /// </summary>
         LoopDetected = 508,
         /// <summary>
-        /// 509 - Die Anfrage wurde verworfen, weil sonst die verfügbare Bandbreite 
-        /// überschritten würde (inoffizielle Erweiterung einiger Server).
+        /// 509 - The request was rejected because it would exceed the available
+        /// bandwidth. An unofficial extension used by some servers.
         /// </summary>
         BandwidthLimitExceeded = 509,
         /// <summary>
-        /// 510 - Die Anfrage enthält nicht alle Informationen, die die angefragte 
-        /// Server-Extension zwingend erwartet.
+        /// 510 - The request does not contain all information the requested server
+        /// extension requires.
         /// </summary>
         NotExtended = 510,
     }

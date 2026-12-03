@@ -73,7 +73,80 @@ namespace MaxLib.WebServer.Test
 
             using var ranges = new MultipartRanges(baseStream, request, response, null);
 
-            Assert.AreEqual(HttpStateCode.RequestedRangeNotSatisfiable, response.StatusCode);
+            Assert.AreEqual(HttpStateCode.RangeNotSatisfiable, response.StatusCode);
+        }
+
+        [TestMethod]
+        public async Task TestMultipartFramingUsesCrLfOnEveryPlatform()
+        {
+            // RFC 2046 requires CRLF; Environment.NewLine is a bare LF on Linux/macOS
+            var originalJoinGap = MultipartRanges.JoinGap;
+            try
+            {
+                MultipartRanges.JoinGap = 0;
+                var request = new HttpRequestHeader();
+                request.HeaderParameter["Range"] = "bytes=0-1,5-6";
+                var response = new HttpResponseHeader();
+                using var baseStream = new MemoryStream(Encoding.UTF8.GetBytes("0123456789"));
+                using var ranges = new MultipartRanges(baseStream, request, response, null);
+
+                using var destination = new MemoryStream();
+                await ranges.WriteStream(destination).ConfigureAwait(false);
+
+                var text = Encoding.UTF8.GetString(destination.ToArray());
+                StringAssert.Contains(text, "\r\n");
+                for (var i = 0; i < text.Length; ++i)
+                    if (text[i] == '\n')
+                        Assert.IsTrue(i > 0 && text[i - 1] == '\r',
+                            $"bare LF at offset {i} in: {text}");
+            }
+            finally
+            {
+                MultipartRanges.JoinGap = originalJoinGap;
+            }
+        }
+
+        [TestMethod]
+        public async Task TestMultipartBodyIsAWellFormedByterangesDocument()
+        {
+            // RFC 2046: the CRLF before each delimiter belongs to the delimiter, so the part
+            // data must be followed by CRLF before the next "--boundary". RFC 9110 14.6: each
+            // part's Content-Type is the type of the selected representation, not multipart.
+            var originalJoinGap = MultipartRanges.JoinGap;
+            try
+            {
+                MultipartRanges.JoinGap = 0;
+                var request = new HttpRequestHeader();
+                request.HeaderParameter["Range"] = "bytes=0-1,5-6";
+                var response = new HttpResponseHeader();
+                using var baseStream = new MemoryStream(Encoding.UTF8.GetBytes("0123456789"));
+                using var ranges = new MultipartRanges(baseStream, request, response, MimeType.TextPlain);
+
+                using var destination = new MemoryStream();
+                await ranges.WriteStream(destination).ConfigureAwait(false);
+
+                const string prefix = MimeType.MultipartByteranges + "; boundary=";
+                StringAssert.StartsWith(ranges.MimeType, prefix);
+                var boundary = ranges.MimeType[prefix.Length..];
+                Assert.AreEqual(
+                    $"--{boundary}\r\n" +
+                    "Content-Type: text/plain\r\n" +
+                    "Content-Range: bytes 0-1/10\r\n" +
+                    "\r\n" +
+                    "01" +
+                    $"\r\n--{boundary}\r\n" +
+                    "Content-Type: text/plain\r\n" +
+                    "Content-Range: bytes 5-6/10\r\n" +
+                    "\r\n" +
+                    "56" +
+                    $"\r\n--{boundary}--",
+                    Encoding.UTF8.GetString(destination.ToArray()));
+                Assert.AreEqual(destination.Length, ranges.Length());
+            }
+            finally
+            {
+                MultipartRanges.JoinGap = originalJoinGap;
+            }
         }
 
         private static bool ContainsSubsequence(byte[] haystack, byte[] needle)

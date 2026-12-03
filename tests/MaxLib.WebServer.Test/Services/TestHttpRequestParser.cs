@@ -502,7 +502,7 @@ namespace MaxLib.WebServer.Test.Services
                     // rejected as soon as the 3rd part's boundary is seen, before its
                     // headers/content are parsed at all
                     Assert.AreEqual(2, data.Entries.Count);
-                    Assert.AreEqual(HttpStateCode.RequestEntityTooLarge, test.GetStatusCode());
+                    Assert.AreEqual(HttpStateCode.ContentTooLarge, test.GetStatusCode());
                     Assert.AreEqual(ServerStage.CreateResponse, test.Task.NextStage);
                 }
             }
@@ -713,7 +713,7 @@ namespace MaxLib.WebServer.Test.Services
             using (var output = test.SetStream(sb.ToString()))
             {
                 await parser.ProgressTask(test.Task).ConfigureAwait(false);
-                Assert.AreEqual(HttpStateCode.RequestEntityTooLarge, test.GetStatusCode());
+                Assert.AreEqual(HttpStateCode.ContentTooLarge, test.GetStatusCode());
                 // the body was never read, so the connection can't be reused
                 Assert.AreEqual(HttpConnectionType.Close, test.Request.FieldConnection);
             }
@@ -744,7 +744,7 @@ namespace MaxLib.WebServer.Test.Services
             {
                 await parser.ProgressTask(test.Task).ConfigureAwait(false);
                 Assert.AreEqual(content.Length, observedLength);
-                Assert.AreNotEqual(HttpStateCode.RequestEntityTooLarge, test.GetStatusCode());
+                Assert.AreNotEqual(HttpStateCode.ContentTooLarge, test.GetStatusCode());
                 Assert.IsTrue(test.Request.Post.Data is Post.UrlEncodedData);
                 var data = (Post.UrlEncodedData)test.Request.Post.Data;
                 Assert.AreEqual("bar", data.Parameter["foo"]);
@@ -771,7 +771,7 @@ namespace MaxLib.WebServer.Test.Services
             using (var output = test.SetStream(sb.ToString()))
             {
                 await parser.ProgressTask(test.Task).ConfigureAwait(false);
-                Assert.AreEqual(HttpStateCode.RequestEntityTooLarge, test.GetStatusCode());
+                Assert.AreEqual(HttpStateCode.ContentTooLarge, test.GetStatusCode());
                 Assert.AreEqual(HttpConnectionType.Close, test.Request.FieldConnection);
             }
         }
@@ -795,7 +795,7 @@ namespace MaxLib.WebServer.Test.Services
             using (var output = test.SetStream(sb.ToString()))
             {
                 await parser.ProgressTask(test.Task).ConfigureAwait(false);
-                Assert.AreNotEqual(HttpStateCode.RequestEntityTooLarge, test.GetStatusCode());
+                Assert.AreNotEqual(HttpStateCode.ContentTooLarge, test.GetStatusCode());
                 Assert.IsTrue(test.Request.Post.Data is Post.UrlEncodedData);
             }
         }
@@ -815,7 +815,7 @@ namespace MaxLib.WebServer.Test.Services
             using (var output = test.SetStream(sb.ToString()))
             {
                 await parser.ProgressTask(test.Task).ConfigureAwait(false);
-                Assert.AreNotEqual(HttpStateCode.RequestEntityTooLarge, test.GetStatusCode());
+                Assert.AreNotEqual(HttpStateCode.ContentTooLarge, test.GetStatusCode());
                 Assert.IsTrue(test.Request.Post.Data is Post.UrlEncodedData);
             }
         }
@@ -879,7 +879,7 @@ namespace MaxLib.WebServer.Test.Services
             await parser.ProgressTask(test.Task).ConfigureAwait(false);
             // header parsing itself succeeds; the stall only happens once the body is
             // actually read (i.e. once a handler consumes Post.Data)
-            Assert.AreNotEqual(HttpStateCode.RequestEntityTooLarge, test.GetStatusCode());
+            Assert.AreNotEqual(HttpStateCode.ContentTooLarge, test.GetStatusCode());
 
             var stopwatch = System.Diagnostics.Stopwatch.StartNew();
             try

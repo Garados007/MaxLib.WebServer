@@ -98,7 +98,7 @@ namespace MaxLib.WebServer
                         valid = false;
                 if (!valid)
                 {
-                    response.StatusCode = HttpStateCode.RequestedRangeNotSatisfiable;
+                    response.StatusCode = HttpStateCode.RangeNotSatisfiable;
                     return;
                 }
                 FormatRanges();
@@ -179,21 +179,29 @@ namespace MaxLib.WebServer
             var b = new byte[8];
             new Random().NextBytes(b);
             var boundary = BitConverter.ToString(b).Replace("-", "", StringComparison.Ordinal);
+            // each part carries the resource's own type, so read it before it is replaced
+            var partMimeType = MimeType;
             base.MimeType = WebServer.MimeType.MultipartByteranges + "; boundary=" + boundary;
             response.StatusCode = HttpStateCode.PartialContent;
             var sb = new StringBuilder();
+            var first = true;
             foreach (var r in ranges)
             {
+                // multipart framing requires CRLF (RFC 2046), not the platform newline. The CRLF
+                // before a delimiter belongs to the delimiter, so every part but the first needs one.
+                if (!first)
+                    sb.Append("\r\n");
+                first = false;
                 sb.Append("--");
-                sb.AppendLine(boundary);
-                if (MimeType != null)
+                sb.Append(boundary).Append("\r\n");
+                if (partMimeType != null)
                 {
                     sb.Append("Content-Type: ");
-                    sb.AppendLine(MimeType);
+                    sb.Append(partMimeType).Append("\r\n");
                 }
                 sb.Append("Content-Range: ");
-                sb.AppendLine(r.ToString(baseStream.Length));
-                sb.AppendLine();
+                sb.Append(r.ToString(baseStream.Length)).Append("\r\n");
+                sb.Append("\r\n");
                 streams.Add(new HttpStringDataSource(sb.ToString()));
 #pragma warning disable CA2000 // ownership transfers to the streams list, disposed by MultipartRanges.Dispose()
                 streams.Add(new HttpPartialSource(
@@ -204,7 +212,7 @@ namespace MaxLib.WebServer
 #pragma warning restore CA2000
                 sb.Clear();
             }
-            sb.Append("--");
+            sb.Append("\r\n--");
             sb.Append(boundary);
             sb.Append("--");
             streams.Add(new HttpStringDataSource(sb.ToString()));
