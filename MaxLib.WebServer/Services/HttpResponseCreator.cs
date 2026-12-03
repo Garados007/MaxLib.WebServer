@@ -38,7 +38,7 @@ namespace MaxLib.WebServer.Services
             response.HttpProtocol = request.HttpProtocol;
             response.SetHeader(
             [
-                ("Connection", "keep-alive"),
+                ("Connection", ConnectionHeaderValue(request)),
                 ("X-UA-Compatible", "IE=Edge"),
             ]);
             if (task.Document.PrimaryEncoding != null)
@@ -81,5 +81,14 @@ namespace MaxLib.WebServer.Services
             ArgumentNullException.ThrowIfNull(task);
             return !task.Document.Information.ContainsKey($"block {nameof(HttpResponseCreator)}");
         }
+
+        /// <summary>
+        /// The response's <c>Connection</c> header value. It must match what the server does after
+        /// the response: <see cref="Server" /> keeps the connection open only when the request's
+        /// <see cref="HttpRequestHeader.FieldConnection" /> is
+        /// <see cref="HttpConnectionType.KeepAlive" />, and closes it otherwise.
+        /// </summary>
+        internal static string ConnectionHeaderValue(HttpRequestHeader request)
+            => request.FieldConnection == HttpConnectionType.KeepAlive ? "keep-alive" : "close";
     }
 }

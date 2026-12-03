@@ -40,7 +40,7 @@ namespace MaxLib.WebServer.Chunked
             response.HttpProtocol = request.HttpProtocol;
             response.SetHeader(
             [
-                ("Connection", "keep-alive"),
+                ("Connection", Services.HttpResponseCreator.ConnectionHeaderValue(request)),
                 ("X-UA-Compatible", "IE=Edge"),
                 ("Transfer-Encoding", "chunked"),
             ]);

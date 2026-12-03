@@ -35,6 +35,7 @@ namespace MaxLib.WebServer.Test.Services
             });
             test.Task.Document.PrimaryEncoding = "utf-8";
             test.Request.HttpProtocol = HttpProtocolDefinition.HttpVersion1_1;
+            test.Request.FieldConnection = HttpConnectionType.KeepAlive;
             await new HttpResponseCreator().ProgressTask(test.Task).ConfigureAwait(false);
             Assert.AreEqual($"{MimeType.TextPlain}; charset=utf-8", test.Response.FieldContentType);
             Assert.AreNotEqual(null, test.Response.FieldDate);
@@ -42,6 +43,40 @@ namespace MaxLib.WebServer.Test.Services
             Assert.AreEqual("keep-alive", test.GetResponseHeader("Connection"));
             Assert.AreEqual("IE=Edge", test.GetResponseHeader("X-UA-Compatible"));
             Assert.AreEqual("4", test.GetResponseHeader("Content-Length"));
+        }
+
+        // Server keeps the connection open only for a keep-alive request, so the response must not
+        // promise keep-alive for anything else: a client that reuses the connection would fail
+        [TestMethod]
+        [DataRow("keep-alive", "keep-alive", DisplayName = "keep-alive request")]
+        [DataRow("Keep-Alive", "keep-alive", DisplayName = "keep-alive request, other casing")]
+        [DataRow("close", "close", DisplayName = "Connection: close")]
+        [DataRow(null, "close", DisplayName = "no Connection header")]
+        [DataRow("Upgrade", "close", DisplayName = "refused WebSocket upgrade")]
+        public async Task TestConnectionHeaderMatchesWhetherTheServerKeepsTheConnection(
+            string requestConnection, string expected)
+        {
+            if (requestConnection != null)
+                test.Request.SetHeader("Connection", requestConnection);
+
+            await new HttpResponseCreator().ProgressTask(test.Task).ConfigureAwait(false);
+
+            Assert.AreEqual(expected, test.GetResponseHeader("Connection"));
+        }
+
+        [TestMethod]
+        [DataRow("keep-alive", "keep-alive", DisplayName = "keep-alive request")]
+        [DataRow(null, "close", DisplayName = "no Connection header")]
+        [DataRow("Upgrade", "close", DisplayName = "refused WebSocket upgrade")]
+        public async Task TestChunkedConnectionHeaderMatchesWhetherTheServerKeepsTheConnection(
+            string requestConnection, string expected)
+        {
+            if (requestConnection != null)
+                test.Request.SetHeader("Connection", requestConnection);
+
+            await new ChunkedResponseCreator().ProgressTask(test.Task).ConfigureAwait(false);
+
+            Assert.AreEqual(expected, test.GetResponseHeader("Connection"));
         }
 
         [TestMethod]
