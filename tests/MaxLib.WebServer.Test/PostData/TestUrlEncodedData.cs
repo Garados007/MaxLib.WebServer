@@ -73,6 +73,45 @@ namespace MaxLib.WebServer.Test.PostData
         }
 
         [TestMethod]
+        public async Task TestOverflowStoresTheFirstValueBeforeReadingTheWholeBody()
+        {
+            var originalLimit = UrlEncodedData.MaximumCacheSize;
+            var originalMapper = MultipartFormData.StorageMapper;
+            try
+            {
+                UrlEncodedData.MaximumCacheSize = 3;
+                var body = Encoding.UTF8.GetBytes("a=one%26two&b=ok");
+                using var content = new ContentStream(new NetworkReader(new OneByteAtATimeStream(body)), body.Length);
+                using var data = new UrlEncodedData();
+                long unreadAtWrite = 0;
+                var writes = 0;
+                MultipartFormData.StorageMapper = (_, file) =>
+                {
+                    writes++;
+                    unreadAtWrite = content.UnreadData;
+                    return file;
+                };
+
+                await data.SetAsync(new WebProgressTask(), content, "").ConfigureAwait(false);
+
+                Assert.AreEqual(1, writes);
+                Assert.IsTrue(unreadAtWrite > 0, "the first value should be stored as its delimiter arrives");
+                Assert.AreEqual(0L, content.UnreadData);
+                Assert.IsNotNull(data.Overflow);
+                Assert.AreEqual(2, data.Overflow.Entries.Count);
+                var first = data.Overflow.Entries[0].TempFile;
+                Assert.IsNotNull(first);
+                Assert.AreEqual("one&two", await File.ReadAllTextAsync(first.FullName).ConfigureAwait(false));
+                Assert.AreEqual("ok", Encoding.UTF8.GetString(data.Overflow.Entries[1].Content!.Value.Span));
+            }
+            finally
+            {
+                UrlEncodedData.MaximumCacheSize = originalLimit;
+                MultipartFormData.StorageMapper = originalMapper;
+            }
+        }
+
+        [TestMethod]
         public async Task TestAddTokenAsyncDeletesTheOrphanedTempFileWhenTheWriteThrowsPartway()
         {
             var originalLimit = UrlEncodedData.MaximumCacheSize;
@@ -80,8 +119,7 @@ namespace MaxLib.WebServer.Test.PostData
             string? tempFilePath = null;
             try
             {
-                // forces both the raw-body overflow spool and, since the single value alone
-                // exceeds it too, the per-value temp-file branch in AddTokenAsync
+                // Force the per-value temp-file branch in AddTokenAsync.
                 UrlEncodedData.MaximumCacheSize = 1;
                 MultipartFormData.StorageMapper = (task, file) =>
                 {
