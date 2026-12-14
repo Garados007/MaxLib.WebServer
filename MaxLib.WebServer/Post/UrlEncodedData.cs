@@ -107,28 +107,20 @@ namespace MaxLib.WebServer.Post
                 return;
             }
 
-            // the body is large enough that a single key or value could plausibly need
-            // file-backed storage; spill it to disk first - streamed, never buffered as one
-            // block - and parse token-by-token from there instead
+            // Parse the request directly so the only files we create are the individual
+            // values written through StorageMapper. A mapper may return a write-only stream.
             Parameter.Clear();
             Overflow = new MultipartFormData();
-            var rawFileName = Path.GetTempFileName();
-            using var rawFile = new FileStream(
-                rawFileName, FileMode.Create, FileAccess.ReadWrite, FileShare.None,
-                4096, FileOptions.DeleteOnClose
-            );
-            await content.CopyToAsync(rawFile).ConfigureAwait(false);
-            rawFile.Position = 0;
-            await ParseTokensAsync(task, rawFile, encoding).ConfigureAwait(false);
+            await ParseTokensAsync(task, content, encoding).ConfigureAwait(false);
         }
 
-        private async Task ParseTokensAsync(WebProgressTask task, Stream rawFile, Encoding encoding)
+        private async Task ParseTokensAsync(WebProgressTask task, Stream content, Encoding encoding)
         {
             var seenKeys = new HashSet<string>();
             using var tokenBuffer = new MemoryStream();
             var chunk = new byte[81920];
             int read;
-            while ((read = await rawFile.ReadAsync(chunk.AsMemory()).ConfigureAwait(false)) > 0)
+            while ((read = await content.ReadAsync(chunk.AsMemory()).ConfigureAwait(false)) > 0)
             {
                 var start = 0;
                 for (var i = 0; i < read; i++)
