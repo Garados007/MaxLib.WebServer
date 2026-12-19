@@ -29,7 +29,7 @@ namespace MaxLib.WebServer.IO
             get => position;
             set
             {
-                if (value < 0 || value >= Memory.Length)
+                if (value < 0 || value > Memory.Length)
                     throw new ArgumentOutOfRangeException(nameof(value));
                 position = (int)value;
             }
@@ -93,7 +93,7 @@ namespace MaxLib.WebServer.IO
                 case SeekOrigin.Current:
                     return position = (int)Math.Max(0, Math.Min(Length, position + offset));
                 case SeekOrigin.End:
-                    return position = (int)Math.Max(0, Math.Max(Length, Length + offset));
+                    return position = (int)(Length + Math.Clamp(offset, -Length, 0L));
                 default:
                     throw new NotSupportedException($"unsupported origin {origin}");
             }
