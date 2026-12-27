@@ -155,6 +155,30 @@ namespace MaxLib.WebServer.Test.Sessions
         }
 
         [TestMethod]
+        public async Task TestProgressTaskIgnoresASessionIdHiddenInAnotherCookieValue()
+        {
+            var server = new TestWebServer();
+            var service = new MemorySessionService();
+            server.AddWebService(service);
+            var now = DateTime.UtcNow;
+            service.Sessions["ATTACKER"] = new Session { Key = "ATTACKER", LastUsed = now };
+            service.Sessions["VICTIM"] = new Session { Key = "VICTIM", LastUsed = now };
+            var test = new TestTask(server)
+            {
+                CurrentStage = ServerStage.ParseRequest,
+                TerminationStage = ServerStage.ParseRequest,
+            };
+            test.Request.HeaderParameter.Add("Cookie", "pref=x&Session=ATTACKER; Session=VICTIM");
+
+            await service.ProgressTask(test.Task).ConfigureAwait(false);
+
+            // both ids were issued by this server, so only the cookie parsing keeps the value of
+            // another cookie from moving the client into the attacker's session
+            Assert.AreEqual("VICTIM", test.Task.Session!.Key);
+            Assert.AreEqual(0, test.GetAddedCookies().Count());
+        }
+
+        [TestMethod]
         public async Task TestProgressTaskReusesAnExistingSessionIdWithAMaxAgeOfTimeSpanMaxValue()
         {
             // the expiry check on a returning client's session must not compute LastUsed + MaxAge,
