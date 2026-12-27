@@ -51,8 +51,8 @@ namespace MaxLib.WebServer.Test.Services
         [DataRow("keep-alive", "keep-alive", DisplayName = "keep-alive request")]
         [DataRow("Keep-Alive", "keep-alive", DisplayName = "keep-alive request, other casing")]
         [DataRow("close", "close", DisplayName = "Connection: close")]
-        [DataRow(null, "close", DisplayName = "no Connection header")]
-        [DataRow("Upgrade", "close", DisplayName = "refused WebSocket upgrade")]
+        [DataRow(null, "keep-alive", DisplayName = "HTTP/1.1 without Connection header")]
+        [DataRow("Upgrade", "keep-alive", DisplayName = "HTTP/1.1 without close token")]
         public async Task TestConnectionHeaderMatchesWhetherTheServerKeepsTheConnection(
             string requestConnection, string expected)
         {
@@ -66,8 +66,8 @@ namespace MaxLib.WebServer.Test.Services
 
         [TestMethod]
         [DataRow("keep-alive", "keep-alive", DisplayName = "keep-alive request")]
-        [DataRow(null, "close", DisplayName = "no Connection header")]
-        [DataRow("Upgrade", "close", DisplayName = "refused WebSocket upgrade")]
+        [DataRow(null, "keep-alive", DisplayName = "HTTP/1.1 without Connection header")]
+        [DataRow("Upgrade", "keep-alive", DisplayName = "HTTP/1.1 without close token")]
         public async Task TestChunkedConnectionHeaderMatchesWhetherTheServerKeepsTheConnection(
             string requestConnection, string expected)
         {
