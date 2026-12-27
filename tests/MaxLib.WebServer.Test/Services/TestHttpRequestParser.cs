@@ -40,7 +40,45 @@ namespace MaxLib.WebServer.Test.Services
                 Assert.AreEqual("/test.html", test.Request.Location.DocumentPath);
                 Assert.AreEqual(HttpProtocolDefinition.HttpVersion1_1, test.Request.HttpProtocol);
                 Assert.AreEqual("testdomain.local", test.GetRequestHeader("Host"));
+                Assert.AreEqual(HttpConnectionType.KeepAlive, test.Request.FieldConnection);
             }
+        }
+
+        [TestMethod]
+        [DataRow("Connection: close\r\nConnection: keep-alive\r\n")]
+        [DataRow("Connection: KEEP-ALIVE\r\nconnection: ClOsE\r\n")]
+        public async Task TestRequestParser_CloseInAnyConnectionHeaderWins(string headers)
+        {
+            using var output = test.SetStream("GET / HTTP/1.1\r\nHost: example.test\r\n" + headers + "\r\n");
+            await new HttpRequestParser().ProgressTask(test.Task).ConfigureAwait(false);
+            Assert.AreEqual(HttpConnectionType.Close, test.Request.FieldConnection);
+        }
+
+        [TestMethod]
+        [DataRow("GET /\r\nHost: example.test\r\n\r\n")]
+        [DataRow("GET / HTTP/1.1\r\nMalformed header\r\n\r\n")]
+        [DataRow("POST / HTTP/1.1\r\nHost: example.test\r\nContent-Length: bad\r\n\r\n")]
+        [DataRow("POST / HTTP/1.1\r\nHost: example.test\r\nContent-Length: -1\r\n\r\n")]
+        public async Task TestRequestParser_MalformedRequestForcesClose(string request)
+        {
+            using var output = test.SetStream(request);
+            await new HttpRequestParser().ProgressTask(test.Task).ConfigureAwait(false);
+            Assert.AreEqual(HttpStateCode.BadRequest, test.GetStatusCode());
+            Assert.AreEqual(HttpConnectionType.Close, test.Request.FieldConnection);
+        }
+
+        [TestMethod]
+        [DataRow("GET / HTTP/1.1\r\nHost: example.test\r\n", 100, 100, HttpStateCode.BadRequest)]
+        [DataRow("GET /long HTTP/1.1\r\nHost: example.test\r\n\r\n", 5, 100, HttpStateCode.UriTooLong)]
+        [DataRow("GET / HTTP/1.1\r\nHost: example.test\r\n\r\n", 100, 5, HttpStateCode.RequestHeaderFieldsTooLarge)]
+        public async Task TestRequestParser_IncompleteOrOversizedHeaderForcesClose(
+            string request, int maxUrlLength, int maxHeaderLength, HttpStateCode expected)
+        {
+            using var output = test.SetStream(request);
+            var parser = new HttpRequestParser { MaxUrlLength = maxUrlLength, MaxHeaderLength = maxHeaderLength };
+            await parser.ProgressTask(test.Task).ConfigureAwait(false);
+            Assert.AreEqual(expected, test.GetStatusCode());
+            Assert.AreEqual(HttpConnectionType.Close, test.Request.FieldConnection);
         }
 
         [TestMethod]

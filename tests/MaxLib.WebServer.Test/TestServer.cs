@@ -80,6 +80,49 @@ namespace MaxLib.WebServer.Test
             Assert.IsFalse(server.AllConnections.Contains(connection));
         }
 
+        private sealed class SweepingTestServer : TestWebServer
+        {
+            public void SweepKeepAlive() => ProcessKeepAliveConnections();
+        }
+
+        [TestMethod]
+        [DataRow("HTTP/1.1", "", true)]
+        [DataRow("HTTP/1.1", "Connection: close\r\n", false)]
+        [DataRow("HTTP/1.0", "", false)]
+        [DataRow("HTTP/1.0", "Connection: keep-alive\r\n", true)]
+        public async Task TestPersistenceRegistersOnlyReusableConnectionsAndExpiresThem(
+            string protocol, string headers, bool persistent)
+        {
+            using var server = new SweepingTestServer();
+            server.AddWebService(new HttpRequestParser());
+            server.AddWebService(new HttpResponseCreator());
+            server.AddWebService(new HttpSender());
+
+            var test = server.CreateTest();
+            test.CurrentStage = ServerStage.FIRST_STAGE;
+            using var stream = new MemoryStream();
+            var connection = new HttpConnection { NetworkStream = stream };
+            test.SetConnection(connection);
+            server.AllConnections.Add(connection);
+            using var output = test.SetStream($"GET / {protocol}\r\nHost: example.test\r\n{headers}\r\n");
+
+            await server.RunProcessTask(test.Task, connection).ConfigureAwait(false);
+
+            Assert.AreEqual(persistent, server.KeepAliveConnections.Contains(connection));
+            Assert.AreEqual(persistent, server.AllConnections.Contains(connection));
+            Assert.AreEqual(persistent ? "keep-alive" : "close", test.GetResponseHeader("Connection"));
+            if (persistent)
+            {
+                // TestWebServer's timeout is zero. Expire the registered connection
+                // without a real-time delay or an external socket.
+                connection.LastWorkTime = Environment.TickCount - 1000;
+                server.SweepKeepAlive();
+                Assert.IsFalse(server.KeepAliveConnections.Contains(connection));
+                Assert.IsFalse(server.AllConnections.Contains(connection));
+                Assert.IsFalse(stream.CanRead);
+            }
+        }
+
         [TestMethod]
         public void TestTryAdmitConnectionAllowsConnectionsWhenNoLimitIsConfigured()
         {

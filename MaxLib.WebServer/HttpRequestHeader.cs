@@ -16,7 +16,6 @@ namespace MaxLib.WebServer
             fieldAccept = null;
             fieldAcceptCharset = null;
             fieldAcceptEncoding = null;
-            fieldConnection = null;
             host = null;
             cookie = null;
         }
@@ -137,19 +136,35 @@ namespace MaxLib.WebServer
             }
         }
         
-        private Lazy<HttpConnectionType>? fieldConnection;
         public HttpConnectionType FieldConnection
         {
             get
             {
-                if (fieldConnection != null)
-                    return fieldConnection.Value;
-                return (fieldConnection = new Lazy<HttpConnectionType>(
-                    () => HeaderParameter.TryGetValue("Connection", out string value)
-                        && string.Equals(value, "keep-alive", StringComparison.OrdinalIgnoreCase) ?
-                            HttpConnectionType.KeepAlive :
-                            HttpConnectionType.Close
-                )).Value;
+                // RFC 9112 §9.3: close takes precedence over every other connection option.
+                var keepAlive = false;
+                if (HeaderParameter.TryGetValue("Connection", out string value))
+                {
+                    foreach (var token in value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+                    {
+                        if (string.Equals(token, "close", StringComparison.OrdinalIgnoreCase))
+                            return HttpConnectionType.Close;
+                        if (string.Equals(token, "keep-alive", StringComparison.OrdinalIgnoreCase))
+                            keepAlive = true;
+                    }
+                }
+                if (keepAlive)
+                    return HttpConnectionType.KeepAlive;
+
+                // The default depends on HttpProtocol as well as the header. Do not cache it:
+                // changing HttpProtocol does not invalidate the header-parameter cache.
+                if (!HttpProtocol.StartsWith("HTTP/", StringComparison.Ordinal))
+                    return HttpConnectionType.Close;
+                var version = HttpProtocol[5..];
+                if (!version.Contains('.', StringComparison.Ordinal))
+                    version += ".0";
+                return Version.TryParse(version, out var parsed) &&
+                    (parsed.Major > 1 || (parsed.Major == 1 && parsed.Minor >= 1))
+                    ? HttpConnectionType.KeepAlive : HttpConnectionType.Close;
             }
             set
             {
@@ -166,7 +181,6 @@ namespace MaxLib.WebServer
                         SetResetLock(false);
                         throw new NotSupportedException($"Unsupported connection type {value}");
                 }
-                fieldConnection = new Lazy<HttpConnectionType>(value);
                 SetResetLock(false);
             }
         }

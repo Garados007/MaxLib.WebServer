@@ -64,6 +64,48 @@ namespace MaxLib.WebServer.Test.Services
         }
 
         [TestMethod]
+        [DataRow("HTTP/1.0", null, HttpConnectionType.Close)]
+        [DataRow("HTTP/1.1", null, HttpConnectionType.KeepAlive)]
+        [DataRow("HTTP/2", null, HttpConnectionType.KeepAlive)]
+        [DataRow("HTTP/1.0", "Upgrade", HttpConnectionType.Close)]
+        [DataRow("HTTP/1.1", "Upgrade", HttpConnectionType.KeepAlive)]
+        [DataRow("HTTP/1.0", "keep-alive, Upgrade", HttpConnectionType.KeepAlive)]
+        [DataRow("HTTP/1.1", "Upgrade, CLOSE", HttpConnectionType.Close)]
+        [DataRow("HTTP/1.1", "keep-alive, close", HttpConnectionType.Close)]
+        [DataRow("HTTP/1.0", " close, KEEP-ALIVE ", HttpConnectionType.Close)]
+        [DataRow("HTTP/1.0", " \tKEEP-ALIVE , Upgrade, ", HttpConnectionType.KeepAlive)]
+        [DataRow("HTTP/1.1", "disclose", HttpConnectionType.KeepAlive)]
+        [DataRow("HTTP/1.0", "not-keep-alive", HttpConnectionType.Close)]
+        [DataRow("HTTP/1.1", "", HttpConnectionType.KeepAlive)]
+        public void TestConnectionPersistence(string protocol, string connection, HttpConnectionType expected)
+        {
+            test.Request.HttpProtocol = protocol;
+            test.Request.SetHeader("Connection", connection);
+            Assert.AreEqual(expected, test.Request.FieldConnection);
+        }
+
+        [TestMethod]
+        public void TestConnectionDefaultFollowsChangedHttpProtocol()
+        {
+            test.Request.HttpProtocol = HttpProtocolDefinition.HttpVersion1_1;
+            Assert.AreEqual(HttpConnectionType.KeepAlive, test.Request.FieldConnection);
+            test.Request.HttpProtocol = HttpProtocolDefinition.HttpVersion1_0;
+            Assert.AreEqual(HttpConnectionType.Close, test.Request.FieldConnection);
+            test.Request.HttpProtocol = HttpProtocolDefinition.HttpVersion1_1;
+            Assert.AreEqual(HttpConnectionType.KeepAlive, test.Request.FieldConnection);
+        }
+
+        [TestMethod]
+        public void TestExplicitCloseOverridesDefaultAndHeaderRemovalRestoresDefault()
+        {
+            test.Request.FieldConnection = HttpConnectionType.Close;
+            Assert.AreEqual("close", test.Request.GetHeader("Connection"));
+            Assert.AreEqual(HttpConnectionType.Close, test.Request.FieldConnection);
+            test.Request.SetHeader("Connection", null);
+            Assert.AreEqual(HttpConnectionType.KeepAlive, test.Request.FieldConnection);
+        }
+
+        [TestMethod]
         public void TestHost()
         {
             test.Request.HeaderParameter.Add("Host", "test.domain");

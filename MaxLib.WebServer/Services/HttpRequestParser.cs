@@ -228,6 +228,7 @@ namespace MaxLib.WebServer.Services
             {
                 logger.LogError(HeaderEventId, "Connection closed by remote host");
                 task.Response.StatusCode = HttpStateCode.RequestTimeOut;
+                task.Request.FieldConnection = HttpConnectionType.Close;
                 task.NextStage = ServerStage.FINAL_STAGE;
                 return false;
             }
@@ -264,6 +265,7 @@ namespace MaxLib.WebServer.Services
             {
                 logger.LogError(HeaderEventId, "Connection closed by remote host");
                 task.Response.StatusCode = HttpStateCode.RequestTimeOut;
+                task.Request.FieldConnection = HttpConnectionType.Close;
                 task.NextStage = ServerStage.FINAL_STAGE;
                 return null;
             }
@@ -272,6 +274,7 @@ namespace MaxLib.WebServer.Services
                 logger.LogError(HeaderEventId, "Can't read Header line");
                 task.Response.StatusCode = HttpStateCode.BadRequest;
                 task.NextStage = ServerStage.CreateResponse;
+                task.Request.FieldConnection = HttpConnectionType.Close;
             }
             return line;
         }
@@ -287,6 +290,7 @@ namespace MaxLib.WebServer.Services
                 logger.LogError(HeaderEventId, "Bad Request");
                 task.Response.StatusCode = HttpStateCode.BadRequest;
                 task.NextStage = ServerStage.CreateResponse;
+                task.Request.FieldConnection = HttpConnectionType.Close;
                 return false;
             }
 
@@ -307,6 +311,7 @@ namespace MaxLib.WebServer.Services
                 logger.LogError(HeaderEventId, "Bad Request");
                 task.Response.StatusCode = HttpStateCode.BadRequest;
                 task.NextStage = ServerStage.CreateResponse;
+                task.Request.FieldConnection = HttpConnectionType.Close;
                 return false;
             }
 
@@ -336,6 +341,11 @@ namespace MaxLib.WebServer.Services
                 task.Request.FieldConnection = HttpConnectionType.Close;
                 return false;
             }
+            // Connection is a list-valued header. Preserve options across repeated lines,
+            // so a close token cannot disappear when a later field is received.
+            if (string.Equals(key, "Connection", StringComparison.OrdinalIgnoreCase) &&
+                task.Request.HeaderParameter.TryGetValue(key, out var existingConnection))
+                value = existingConnection + ", " + value;
             // last-wins on any other repeated header name (Dictionary.Add would throw)
             task.Request.HeaderParameter[key] = value;
 
@@ -372,6 +382,7 @@ namespace MaxLib.WebServer.Services
                 logger.LogError(HeaderEventId, "Bad Request, invalid content length");
                 task.Response.StatusCode = HttpStateCode.BadRequest;
                 task.NextStage = ServerStage.CreateResponse;
+                task.Request.FieldConnection = HttpConnectionType.Close;
                 return false;
             }
 
@@ -483,6 +494,7 @@ namespace MaxLib.WebServer.Services
             catch (IO.ReadLineOverflowException e)
             {
                 task.Response.StatusCode = e.State;
+                task.Request.FieldConnection = HttpConnectionType.Close;
                 task.NextStage = ServerStage.CreateResponse;
             }
             finally
