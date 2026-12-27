@@ -1,5 +1,7 @@
 using System;
+using MaxLib.WebServer.Builder;
 using MaxLib.WebServer.Builder.Converter;
+using MaxLib.WebServer.Builder.Tools;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 #nullable enable
@@ -13,6 +15,46 @@ namespace MaxLib.WebServer.Test.Builder
 
         [Flags]
         private enum Perm : byte { None = 0, Read = 1, Write = 2, Execute = 4 }
+
+        public class PageService
+        {
+            [Path("/items")]
+            public HttpDataSource Items([Get] int? page) => new HttpStringDataSource($"page={page}");
+        }
+
+        [TestMethod]
+        public void TestRouteWithNullableQueryParameter()
+        {
+            using var method = Generator.GenerateMethod(typeof(PageService).GetMethod(nameof(PageService.Items))!);
+            Assert.IsNotNull(method);
+
+            var task = new WebProgressTask();
+            task.Request.Url = "/items?page=42";
+            Assert.IsTrue(method.CanWorkWith(task, out var data));
+            Assert.AreEqual(42, data![0]);
+
+            task.Request.Url = "/items?page=";
+            Assert.IsTrue(method.CanWorkWith(task, out data));
+            Assert.IsNull(data![0]);
+        }
+
+        [TestMethod]
+        public void TestNullableConversionPreservesEnumValidation()
+        {
+            var converter = new SystemConverter().GetConverter(typeof(string), typeof(Color?));
+
+            Assert.IsNotNull(converter);
+            Assert.IsNull(converter(null));
+            Assert.IsNull(converter(""));
+            Assert.AreEqual(Color.Green, converter("green"));
+            Assert.ThrowsExactly<ArgumentException>(() => converter("99"));
+        }
+
+        [TestMethod]
+        public void TestNullableTargetStillRequiresAnUnderlyingConverter()
+        {
+            Assert.IsNull(new SystemConverter().GetConverter(typeof(object), typeof(int?)));
+        }
 
         [TestMethod]
         public void TestConvertsAStringToAnEnumByMemberName()

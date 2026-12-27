@@ -12,6 +12,15 @@ namespace MaxLib.WebServer.Builder.Converter
             if (source == target || target.IsAssignableFrom(source))
                 return value => value;
 
+            if (Nullable.GetUnderlyingType(target) is Type underlying)
+            {
+                var convert = GetConverter(source, underlying);
+                if (convert == null)
+                    return null;
+
+                return value => value is null or "" ? null : convert(value);
+            }
+
             // Convert.ChangeType throws InvalidCastException for enums, and string and enums are both IConvertible,
             // so enums must be handled before the IConvertible branch below
             if (target.IsEnum && source == typeof(string))
