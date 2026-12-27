@@ -149,6 +149,117 @@ namespace MaxLib.WebServer.Test
             }
         }
 
+        [TestMethod]
+        [DataRow("bytes=-4", "bytes 6-9/10", "6789")]
+        [DataRow("bytes=-1", "bytes 9-9/10", "9")]
+        [DataRow("bytes=-10", "bytes 0-9/10", "0123456789")]
+        [DataRow("bytes=-500", "bytes 0-9/10", "0123456789")]
+        public async Task TestSuffixRangeDeliversTheLastBytes(string range, string contentRange, string expected)
+        {
+            // RFC 9110 14.1.2: "bytes=-N" is the last N bytes; a suffix longer than the
+            // resource selects the whole resource
+            var request = new HttpRequestHeader();
+            request.HeaderParameter["Range"] = range;
+            var response = new HttpResponseHeader();
+            using var baseStream = new MemoryStream(Encoding.UTF8.GetBytes("0123456789"));
+            using var ranges = new MultipartRanges(baseStream, request, response, null);
+
+            using var destination = new MemoryStream();
+            await ranges.WriteStream(destination).ConfigureAwait(false);
+
+            Assert.AreEqual(HttpStateCode.PartialContent, response.StatusCode);
+            Assert.AreEqual(contentRange, response.HeaderParameter["Content-Range"]);
+            Assert.AreEqual(expected, Encoding.UTF8.GetString(destination.ToArray()));
+        }
+
+        [TestMethod]
+        [DataRow("bytes=-0", "0123456789")]
+        [DataRow("bytes=-", "0123456789")]
+        [DataRow("bytes=--5", "0123456789")]
+        [DataRow("bytes=-abc", "0123456789")]
+        [DataRow("bytes=-5", "")]
+        public void TestUnsatisfiableOrMalformedSuffixRangeIsRejected(string range, string content)
+        {
+            // a zero length suffix selects nothing, and nothing can be selected from an empty
+            // resource; neither may throw
+            var request = new HttpRequestHeader();
+            request.HeaderParameter["Range"] = range;
+            var response = new HttpResponseHeader();
+            using var baseStream = new MemoryStream(Encoding.UTF8.GetBytes(content));
+
+            using var ranges = new MultipartRanges(baseStream, request, response, null);
+
+            Assert.AreEqual(HttpStateCode.RangeNotSatisfiable, response.StatusCode);
+        }
+
+        [TestMethod]
+        public async Task TestSuffixRangeInAMultiRangeRequestKeepsTheOtherRanges()
+        {
+            var originalJoinGap = MultipartRanges.JoinGap;
+            try
+            {
+                MultipartRanges.JoinGap = 0;
+                var request = new HttpRequestHeader();
+                request.HeaderParameter["Range"] = "bytes=0-1,-2";
+                var response = new HttpResponseHeader();
+                using var baseStream = new MemoryStream(Encoding.UTF8.GetBytes("0123456789"));
+                using var ranges = new MultipartRanges(baseStream, request, response, null);
+
+                using var destination = new MemoryStream();
+                await ranges.WriteStream(destination).ConfigureAwait(false);
+
+                Assert.AreEqual(HttpStateCode.PartialContent, response.StatusCode);
+                var text = Encoding.UTF8.GetString(destination.ToArray());
+                StringAssert.Contains(text, "Content-Range: bytes 0-1/10\r\n\r\n01\r\n");
+                StringAssert.Contains(text, "Content-Range: bytes 8-9/10\r\n\r\n89\r\n");
+            }
+            finally
+            {
+                MultipartRanges.JoinGap = originalJoinGap;
+            }
+        }
+
+        [TestMethod]
+        public async Task TestMalformedPartIsSkippedWithoutDiscardingTheOtherRanges()
+        {
+            // one part that is no byte range must not discard the valid parts around it
+            var originalJoinGap = MultipartRanges.JoinGap;
+            try
+            {
+                MultipartRanges.JoinGap = 0;
+                var request = new HttpRequestHeader();
+                request.HeaderParameter["Range"] = "bytes=0-1,abc,1-2-3,8-9";
+                var response = new HttpResponseHeader();
+                using var baseStream = new MemoryStream(Encoding.UTF8.GetBytes("0123456789"));
+                using var ranges = new MultipartRanges(baseStream, request, response, null);
+
+                using var destination = new MemoryStream();
+                await ranges.WriteStream(destination).ConfigureAwait(false);
+
+                Assert.AreEqual(HttpStateCode.PartialContent, response.StatusCode);
+                var text = Encoding.UTF8.GetString(destination.ToArray());
+                StringAssert.Contains(text, "Content-Range: bytes 0-1/10\r\n\r\n01\r\n");
+                StringAssert.Contains(text, "Content-Range: bytes 8-9/10\r\n\r\n89\r\n");
+            }
+            finally
+            {
+                MultipartRanges.JoinGap = originalJoinGap;
+            }
+        }
+
+        [TestMethod]
+        public void TestRangeHeaderWithOnlyMalformedPartsIsRejected()
+        {
+            var request = new HttpRequestHeader();
+            request.HeaderParameter["Range"] = "bytes=abc,1-2-3";
+            var response = new HttpResponseHeader();
+            using var baseStream = new MemoryStream(Encoding.UTF8.GetBytes("0123456789"));
+
+            using var ranges = new MultipartRanges(baseStream, request, response, null);
+
+            Assert.AreEqual(HttpStateCode.RangeNotSatisfiable, response.StatusCode);
+        }
+
         private static bool ContainsSubsequence(byte[] haystack, byte[] needle)
         {
             for (var i = 0; i <= haystack.Length - needle.Length; ++i)

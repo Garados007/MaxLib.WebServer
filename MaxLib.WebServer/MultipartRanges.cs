@@ -122,17 +122,26 @@ namespace MaxLib.WebServer
             foreach (var part in code.Split(','))
             {
                 var t = part.Split('-');
-                if (t.Length == 2 && 
-                    long.TryParse(t[0].Trim(), out long from))
+                // a part that is no byte range is skipped, so it does not discard the other parts
+                if (t.Length != 2)
+                    continue;
+                var start = t[0].Trim();
+                if (start.Length == 0)
+                {
+                    // suffix range "-N" selects the last N bytes (RFC 9110, section 14.1.2). A
+                    // suffix longer than the resource selects all of it, a suffix of 0 selects nothing.
+                    if (long.TryParse(t[1].Trim(), out long suffixLength) && suffixLength > 0)
+                        ranges.Add(new Range
+                        {
+                            From = Math.Max(0, baseStream.Length - suffixLength),
+                            To = baseStream.Length - 1
+                        });
+                }
+                else if (long.TryParse(start, out long from))
                 {
                     if (long.TryParse(t[1].Trim(), out long to))
                         ranges.Add(new Range { From = from, To = to });
                     else ranges.Add(new Range { From = from, To = baseStream.Length - 1 });
-                }
-                else
-                {
-                    ranges.Clear();
-                    return;
                 }
             }
         }
