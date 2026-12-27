@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text;
 using System.Threading.Tasks;
+using MaxLib.WebServer.Chunked;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace MaxLib.WebServer.Test
@@ -8,6 +9,57 @@ namespace MaxLib.WebServer.Test
     [TestClass]
     public class TestHttpPartialSource
     {
+        [TestMethod]
+        [DataRow(10L, null)]
+        [DataRow(100L, null)]
+        [DataRow(100L, 3L)]
+        public void TestLengthIsZeroAtOrPastEndOfSource(long start, long? count)
+        {
+            using var source = new HttpStringDataSource("0123456789");
+            using var partial = new HttpPartialSource(source, start, count);
+
+            Assert.AreEqual(0L, partial.Length());
+        }
+
+        [TestMethod]
+        [DataRow(5L, null)]
+        [DataRow(6L, null)]
+        [DataRow(6L, 3L)]
+        [DataRow(100L, null)]
+        public async Task TestNestedSourceAtOrPastInnerLimitIsEmpty(long start, long? count)
+        {
+            using var source = new HttpStringDataSource("0123456789");
+            using var inner = new HttpPartialSource(source, 2, 5);
+            using var outer = new HttpPartialSource(inner, start, count);
+
+            Assert.AreEqual(0L, outer.Count);
+            Assert.AreEqual(0L, outer.Length());
+            using var destination = new MemoryStream();
+            await outer.WriteStream(destination).ConfigureAwait(false);
+            Assert.AreEqual(0L, destination.Length);
+        }
+
+        [TestMethod]
+        public void TestNestedOffsetsCannotWrapBackIntoTheSource()
+        {
+            using var source = new HttpStringDataSource("0123456789");
+            using var inner = new HttpPartialSource(source, long.MaxValue, null);
+            using var outer = new HttpPartialSource(inner, long.MaxValue, null);
+
+            Assert.AreEqual(0L, outer.Length());
+        }
+
+        [TestMethod]
+        public void TestUnknownLengthPreservesExplicitAndOpenEndedCounts()
+        {
+            using var source = new HttpChunkedStream(Stream.Null);
+            using var inner = new HttpPartialSource(source, 2, null);
+            using var outer = new HttpPartialSource(inner, 3, 4);
+
+            Assert.IsNull(inner.Length());
+            Assert.AreEqual(4L, outer.Length());
+        }
+
         [TestMethod]
         public async Task TestWritesRequestedRangeOnly()
         {
@@ -58,6 +110,7 @@ namespace MaxLib.WebServer.Test
             using var source = new HttpStringDataSource("0123456789");
             using var partial = new HttpPartialSource(source, 7, null);
 
+            Assert.AreEqual(3L, partial.Length());
             using var destination = new MemoryStream();
             await partial.WriteStream(destination).ConfigureAwait(false);
 
@@ -72,6 +125,7 @@ namespace MaxLib.WebServer.Test
             using var inner = new HttpPartialSource(source, 2, 5); // covers "23456"
             using var outer = new HttpPartialSource(inner, 1, null); // relative offset 1 into inner -> "3456"
 
+            Assert.AreEqual(4L, outer.Length());
             using var destination = new MemoryStream();
             await outer.WriteStream(destination).ConfigureAwait(false);
 
@@ -81,12 +135,11 @@ namespace MaxLib.WebServer.Test
         [TestMethod]
         public async Task TestNestedPartialSourceWithBothCountsUsesTheRelativeStartToComputeCount()
         {
-            // same as above, but for the branch where both the outer and inner Count are set
-            // (Math.Min(Count.Value, partial.Count.Value - start)).
             using var source = new HttpStringDataSource("0123456789");
             using var inner = new HttpPartialSource(source, 2, 5); // covers "23456"
             using var outer = new HttpPartialSource(inner, 1, 10); // relative offset 1 into inner, capped by inner's own remaining length
 
+            Assert.AreEqual(4L, outer.Length());
             using var destination = new MemoryStream();
             await outer.WriteStream(destination).ConfigureAwait(false);
 

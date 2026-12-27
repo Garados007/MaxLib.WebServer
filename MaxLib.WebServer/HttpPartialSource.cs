@@ -43,13 +43,9 @@ namespace MaxLib.WebServer
             if (dataSource is HttpPartialSource partial)
             {
                 BaseSource = partial.BaseSource;
-                if (Count != null && partial.Count != null)
-                    Count = Math.Min(Count.Value, partial.Count.Value - start);
-                else
-                {
-                    Count ??= partial.Count - start;
-                }
-                Start += partial.Start;
+                Count = SliceLength(partial.Count, start, count);
+                // An offset beyond any representable length must not wrap back into the source.
+                Start = partial.Start + Math.Min(start, long.MaxValue - partial.Start);
             }
         }
 
@@ -59,13 +55,16 @@ namespace MaxLib.WebServer
             GC.SuppressFinalize(this);
         }
 
-        public override long? Length()
+        private static long? SliceLength(long? length, long start, long? count)
         {
-            var baseLength = BaseSource.Length();
-            var availableBaseLength = baseLength == null ? null : baseLength - Start;
-            return Count == null ? availableBaseLength :
-                availableBaseLength == null ? Count : Math.Min(Count.Value, availableBaseLength.Value);
+            if (length == null)
+                return count;
+            var remaining = Math.Max(0, length.Value - start);
+            return count == null ? remaining : Math.Min(count.Value, remaining);
         }
+
+        public override long? Length()
+            => SliceLength(BaseSource.Length(), Start, Count);
 
         protected override async Task<long> WriteStreamInternal(Stream stream)
         {
