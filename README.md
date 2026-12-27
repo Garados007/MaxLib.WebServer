@@ -62,7 +62,7 @@ using var server = new Server(new WebServerSettings(
 
 // now add some services. You can use your own implementations but here we
 // will add a basic set of services from MaxLib.WebServer.Services.
-server.InitDefault();
+server.InitialDefault();
 
 // the server can now be started. A basic set of services is defined so a new
 // request will be handled and the user gets a response. Right now its a
