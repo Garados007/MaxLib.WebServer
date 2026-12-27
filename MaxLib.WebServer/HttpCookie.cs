@@ -185,7 +185,9 @@ namespace MaxLib.WebServer
             var reqCookie = new Dictionary<string, Cookie>();
             if (CompleteRequestCookie.Length != 0)
             {
-                var tiles = CompleteRequestCookie.Split('&', ';');
+                // RFC 6265 section 4.2.1: pairs are only separated by ";". "&" is a valid value
+                // character; splitting on it would let one cookie's value forge another cookie.
+                var tiles = CompleteRequestCookie.Split(';');
                 foreach (var tile in tiles)
                 {
                     var ind = tile.IndexOf('=', StringComparison.Ordinal);

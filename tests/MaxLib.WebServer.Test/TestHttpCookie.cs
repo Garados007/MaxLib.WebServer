@@ -58,5 +58,24 @@ namespace MaxLib.WebServer.Test
             );
             Assert.AreEqual("name=value;Path=/fooSet-Cookie: evil=1/bar", cookie.ToString());
         }
+
+        [TestMethod]
+        public void TestAmpersandIsPartOfTheRequestedCookieValue()
+        {
+            // RFC 6265 section 4.2.1: only ";" separates cookie pairs, "&" is a valid value char
+            var cookie = new HttpCookie("a=1&b=2; c=3");
+            Assert.AreEqual(2, cookie.RequestedCookies.Count);
+            Assert.AreEqual("1&b=2", cookie.Get("a")?.ValueString);
+            Assert.IsNull(cookie.Get("b"));
+            Assert.AreEqual("3", cookie.Get("c")?.ValueString);
+        }
+
+        [TestMethod]
+        public void TestAmpersandInACookieValueCannotForgeAnotherCookie()
+        {
+            var cookie = new HttpCookie("pref=x&Session=FORGED; Session=REAL");
+            Assert.AreEqual("x&Session=FORGED", cookie.Get("pref")?.ValueString);
+            Assert.AreEqual("REAL", cookie.Get("Session")?.ValueString);
+        }
     }
 }
