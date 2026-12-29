@@ -93,15 +93,16 @@ namespace MaxLib.WebServer.WebSocket
 
         public async Task Close(CloseReason reason = CloseReason.NormalClose, string? info = null)
         {
-            Memory<byte> payload = new byte[2 + (info == null ? 0 : Encoding.UTF8.GetByteCount(info))];
+            Memory<byte> payload = new byte[info == null ? 2 : MaxControlFramePayloadSize];
             Frame.ToNetworkByteOrder(BitConverter.GetBytes((ushort)reason), payload.Span[..2]);
-            int size = payload.Length;
+            int size = 2;
             if (info != null)
-                size = 2 + Encoding.UTF8.GetBytes(info, payload.Span[2..]);
-            // RFC 6455 §5.5: control frame payloads (Close included) must not exceed 125 bytes;
-            // truncate rather than send a non-compliant frame.
-            if (size > MaxControlFramePayloadSize)
-                size = MaxControlFramePayloadSize;
+            {
+                // Encode only complete UTF-8 characters that fit after the two-byte close code.
+                Encoding.UTF8.GetEncoder().Convert(info.AsSpan(), payload.Span[2..], flush: true,
+                    out _, out int bytesUsed, out _);
+                size += bytesUsed;
+            }
             await SendFrame(new Frame
             {
                 OpCode = OpCode.Close,
