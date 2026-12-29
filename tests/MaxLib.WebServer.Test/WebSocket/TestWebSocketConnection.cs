@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -228,6 +229,27 @@ namespace MaxLib.WebServer.Test.WebSocket
             Assert.IsNotNull(sentFrame);
             Assert.IsTrue(sentFrame!.Payload.Length <= 125,
                 $"a Close frame's payload must never exceed 125 bytes, was {sentFrame.Payload.Length}");
+        }
+
+        [TestMethod]
+        [DataRow(122, "é", "")]
+        [DataRow(121, "€", "")]
+        [DataRow(120, "😀", "")]
+        [DataRow(119, "😀", "😀")]
+        public async Task TestCloseKeepsOnlyCompleteUtf8Characters(int prefixLength, string character, string expectedSuffix)
+        {
+            var output = new MemoryStream();
+            using var connection = new TestConnection(new WebServerTaskCreator.BidirectionalStream(new MemoryStream(), output));
+            await connection.ReceiveLoop().ConfigureAwait(false); // EOF releases the send lock
+            var prefix = new string('a', prefixLength);
+
+            await connection.Close(CloseReason.GoingAway, prefix + character + "tail").ConfigureAwait(false);
+
+            using var readBack = new MemoryStream(output.ToArray());
+            var sentFrame = await Frame.TryRead(readBack).ConfigureAwait(false);
+            Assert.IsNotNull(sentFrame);
+            Assert.AreEqual(CloseReason.GoingAway, await DecodeSentCloseReasonAsync(output.ToArray()).ConfigureAwait(false));
+            CollectionAssert.AreEqual(Encoding.UTF8.GetBytes(prefix + expectedSuffix), sentFrame!.Payload[2..].ToArray());
         }
 
         [TestMethod]
