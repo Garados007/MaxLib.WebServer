@@ -1,4 +1,4 @@
-﻿using MaxLib.Collections;
+using MaxLib.Collections;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
@@ -256,6 +256,13 @@ namespace MaxLib.WebServer
         /// evicting disconnected or timed-out ones. Called from both accept loops.
         /// </summary>
         protected void ProcessKeepAliveConnections()
+            => ProcessKeepAliveConnections(Environment.TickCount);
+
+        /// <summary>
+        /// Scans <see cref="KeepAliveConnections" /> using <paramref name="currentTickCount" />, re-dispatching
+        /// connections that have data available and evicting disconnected or timed-out ones.
+        /// </summary>
+        protected void ProcessKeepAliveConnections(int currentTickCount)
         {
             for (int i = 0; i < KeepAliveConnections.Count; ++i)
             {
@@ -265,9 +272,10 @@ namespace MaxLib.WebServer
                 if (kas == null)
                     continue;
 
+                var lastWorkTime = kas.LastWorkTime;
                 if ((kas.NetworkClient != null && !kas.NetworkClient.Connected) ||
-                    (kas.LastWorkTime != -1 &&
-                        kas.LastWorkTime + Settings.ConnectionTimeout < Environment.TickCount
+                    (lastWorkTime != -1 &&
+                        unchecked(currentTickCount - lastWorkTime) > Settings.ConnectionTimeout
                     )
                 )
                 {
