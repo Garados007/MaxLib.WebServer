@@ -119,15 +119,53 @@ namespace MaxLib.WebServer
         public void Dispose()
         {
             GC.SuppressFinalize(this);
-            if (LazyData != null && LazyData.IsValueCreated)
+            try
             {
-                Task.Run(async () =>
+                if (LazyData != null && LazyData.IsValueCreated)
                 {
-                    var data = await LazyData.Value.ConfigureAwait(false);
-                    data.Dispose();
-                });
+                    Task<IPostData> lazyTask;
+                    try
+                    {
+                        lazyTask = LazyData.Value;
+                    }
+                    catch
+                    {
+                        return;
+                    }
+
+                    if (lazyTask.IsCompleted)
+                    {
+                        if (lazyTask.IsCompletedSuccessfully)
+                        {
+                            lazyTask.GetAwaiter().GetResult().Dispose();
+                        }
+                        else
+                        {
+                            _ = lazyTask.Exception;
+                        }
+                    }
+                    else
+                    {
+                        _ = Task.Run(async () =>
+                        {
+                            IPostData data;
+                            try
+                            {
+                                data = await lazyTask.ConfigureAwait(false);
+                            }
+                            catch
+                            {
+                                return;
+                            }
+                            data.Dispose();
+                        });
+                    }
+                }
             }
-            Content?.Dispose();
+            finally
+            {
+                Content?.Dispose();
+            }
         }
 
         /// <summary>
@@ -148,16 +186,31 @@ namespace MaxLib.WebServer
         public async ValueTask DisposeAsync()
         {
             GC.SuppressFinalize(this);
-            if (LazyData != null && LazyData.IsValueCreated)
+            try
             {
-                var data = await LazyData.Value.ConfigureAwait(false);
-                if (data is IAsyncDisposable asyncDisposable)
-                    await asyncDisposable.DisposeAsync().ConfigureAwait(false);
-                else
-                    data.Dispose();
+                if (LazyData != null && LazyData.IsValueCreated)
+                {
+                    IPostData data;
+                    try
+                    {
+                        data = await LazyData.Value.ConfigureAwait(false);
+                    }
+                    catch
+                    {
+                        return;
+                    }
+
+                    if (data is IAsyncDisposable asyncDisposable)
+                        await asyncDisposable.DisposeAsync().ConfigureAwait(false);
+                    else
+                        data.Dispose();
+                }
             }
-            if (Content != null)
-                await Content.DisposeAsync().ConfigureAwait(false);
+            finally
+            {
+                if (Content != null)
+                    await Content.DisposeAsync().ConfigureAwait(false);
+            }
         }
     }
 }
