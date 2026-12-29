@@ -116,7 +116,7 @@ namespace MaxLib.WebServer.Post
 
             if (header.TryGetValue("Content-Disposition", out string? disposition))
             {
-                if (!disposition.StartsWith("form-data", StringComparison.Ordinal))
+                if (!disposition.StartsWith("form-data", StringComparison.OrdinalIgnoreCase))
                     return new FormEntry(header);
                 var nameResult = nameRegex().Match(disposition);
                 var name = nameResult.Success ? nameResult.Groups["name"].Value : null;
@@ -365,7 +365,7 @@ namespace MaxLib.WebServer.Post
             GC.SuppressFinalize(this);
         }
 
-        [GeneratedRegex("boundary\\s*=\\s*(?:\"(?<name>[^\"]*)\"|(?<name>[^\";\\s]*))")]
+        [GeneratedRegex("boundary\\s*=\\s*(?:\"(?<name>[^\"]*)\"|(?<name>[^\";\\s]*))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
         private static partial Regex boundaryRegex();
         [GeneratedRegex("[^\\w]name\\s*=\\s*\"(?<name>[^\"]*)\"", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
         private static partial Regex nameRegex();

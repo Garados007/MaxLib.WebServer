@@ -97,5 +97,77 @@ namespace MaxLib.WebServer.Test.PostData
                 MultipartFormData.MaxPartHeaderLineLength = originalLimit;
             }
         }
+
+        [TestMethod]
+        public async Task TestSetAsyncMatchesBoundaryParameterCaseInsensitivelyWhilePreservingBoundaryValueCase()
+        {
+            var content =
+                "--AbC-123\r\n" +
+                "Content-Disposition: form-data; name=\"field\"\r\n" +
+                "\r\n" +
+                "hello\r\n" +
+                "--AbC-123--\r\n";
+            var contentBytes = Encoding.UTF8.GetBytes(content);
+            var contentStream = new ContentStream(new NetworkReader(new MemoryStream(contentBytes)), contentBytes.Length);
+            using var data = new MultipartFormData();
+            var task = new WebProgressTask();
+
+            await data.SetAsync(task, contentStream, "Boundary=AbC-123").ConfigureAwait(false);
+
+            Assert.AreNotEqual(HttpStateCode.BadRequest, task.Response.StatusCode);
+            Assert.AreEqual(1, data.Entries.Count);
+            var entry = data.Entries[0] as MultipartFormData.FormData;
+            Assert.IsNotNull(entry);
+            Assert.AreEqual("field", entry.Name);
+            Assert.IsNotNull(entry.Content);
+            Assert.AreEqual("hello", Encoding.UTF8.GetString(entry.Content.Value.Span));
+        }
+
+        [TestMethod]
+        public async Task TestSetAsyncMatchesFormDataDispositionTokenCaseInsensitively()
+        {
+            var originalAlwaysStoreFiles = MultipartFormData.AlwaysStoreFiles;
+            try
+            {
+                MultipartFormData.AlwaysStoreFiles = false;
+                var content =
+                    "-----1234\r\n" +
+                    "Content-Disposition: Form-Data; name=\"a\"\r\n" +
+                    "\r\n" +
+                    "alpha\r\n" +
+                    "-----1234\r\n" +
+                    "Content-Type: text/plain\r\n" +
+                    "Content-Disposition: FORM-DATA; name=\"f\"; filename=\"note.txt\"\r\n" +
+                    "\r\n" +
+                    "beta\r\n" +
+                    "-----1234--\r\n";
+                var contentBytes = Encoding.UTF8.GetBytes(content);
+                var contentStream = new ContentStream(new NetworkReader(new MemoryStream(contentBytes)), contentBytes.Length);
+                using var data = new MultipartFormData();
+                var task = new WebProgressTask();
+
+                await data.SetAsync(task, contentStream, "BOUNDARY=\"---1234\"").ConfigureAwait(false);
+
+                Assert.AreEqual(2, data.Entries.Count);
+
+                var fieldEntry = data.Entries[0] as MultipartFormData.FormData;
+                Assert.IsNotNull(fieldEntry);
+                Assert.IsNotInstanceOfType<MultipartFormData.FormDataFile>(fieldEntry);
+                Assert.AreEqual("a", fieldEntry.Name);
+                Assert.IsNotNull(fieldEntry.Content);
+                Assert.AreEqual("alpha", Encoding.UTF8.GetString(fieldEntry.Content.Value.Span));
+
+                var fileEntry = data.Entries[1] as MultipartFormData.FormDataFile;
+                Assert.IsNotNull(fileEntry);
+                Assert.AreEqual("f", fileEntry.Name);
+                Assert.AreEqual("note.txt", fileEntry.FileName);
+                Assert.IsNotNull(fileEntry.Content);
+                Assert.AreEqual("beta", Encoding.UTF8.GetString(fileEntry.Content.Value.Span));
+            }
+            finally
+            {
+                MultipartFormData.AlwaysStoreFiles = originalAlwaysStoreFiles;
+            }
+        }
     }
 }
