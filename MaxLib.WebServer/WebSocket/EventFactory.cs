@@ -1,5 +1,6 @@
 ﻿using System;
 using Microsoft.Extensions.Logging;
+using System.Buffers;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
@@ -196,12 +197,29 @@ namespace MaxLib.WebServer.WebSocket
 
                 try
                 {
+                    ReadOnlySpan<byte> payload = frame.Payload.Span;
                     // "$type" first is the shape the polymorphic reader handles natively, and it
                     // consumes "$type" as metadata instead of an unmapped member
                     using var props = doc.RootElement.EnumerateObject();
                     if (props.MoveNext() && props.Current.NameEquals("$type"))
-                        return JsonSerializer.Deserialize<EventBase>(frame.Payload.Span, options);
-                    return (EventBase?)JsonSerializer.Deserialize(frame.Payload.Span, resolvedType, options);
+                        return JsonSerializer.Deserialize<EventBase>(payload, options);
+
+                    // The concrete type doesn't consume metadata. Omit only the root discriminator
+                    // so strict deserialization still rejects unknown event properties.
+                    if (options.UnmappedMemberHandling == JsonUnmappedMemberHandling.Disallow)
+                    {
+                        var buffer = new ArrayBufferWriter<byte>(payload.Length);
+                        using (var writer = new Utf8JsonWriter(buffer, new JsonWriterOptions { MaxDepth = options.MaxDepth }))
+                        {
+                            writer.WriteStartObject();
+                            foreach (var property in doc.RootElement.EnumerateObject())
+                                if (!property.NameEquals("$type"))
+                                    property.WriteTo(writer);
+                            writer.WriteEndObject();
+                        }
+                        payload = buffer.WrittenSpan;
+                    }
+                    return (EventBase?)JsonSerializer.Deserialize(payload, resolvedType, options);
                 }
                 catch (Exception e) when (e is JsonException or NotSupportedException)
                 {
