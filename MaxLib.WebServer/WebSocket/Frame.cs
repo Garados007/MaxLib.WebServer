@@ -1,6 +1,7 @@
 ﻿using System;
 using Microsoft.Extensions.Logging;
 using System.IO;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
@@ -65,8 +66,12 @@ namespace MaxLib.WebServer.WebSocket
         /// a negative value (the default) only enforces the <see cref="int.MaxValue" /> cap. Pass
         /// <see cref="WebSocketConnection.MaxMessageSize" /> here too, as unfragmented frames bypass reassembly.
         /// </param>
-        public static async Task<Frame?> TryRead(Stream input, bool throwLargePayload = false,
+        public static Task<Frame?> TryRead(Stream input, bool throwLargePayload = false,
             long maxPayloadSize = -1)
+            => TryRead(input, logger, throwLargePayload, maxPayloadSize);
+
+        internal static async Task<Frame?> TryRead(Stream input, ILogger logger,
+            bool throwLargePayload = false, long maxPayloadSize = -1)
         {
             ArgumentNullException.ThrowIfNull(input);
             try
@@ -116,6 +121,11 @@ namespace MaxLib.WebServer.WebSocket
             catch (TooLargePayloadException)
             {
                 throw;
+            }
+            catch (Exception e) when (e is IOException or SocketException)
+            {
+                logger.LogDebug(WebSocketEventId, "Cannot read frame: WebSocket transport closed or interrupted");
+                return null;
             }
             catch (Exception e)
             {

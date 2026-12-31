@@ -1,8 +1,10 @@
 ﻿using MaxLib.WebServer.WebSocket;
+using Microsoft.Extensions.Logging;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Net.Sockets;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -14,6 +16,73 @@ namespace MaxLib.WebServer.Test.WebSocket
     [TestClass]
     public class FrameParsing
     {
+        private sealed class FailingReadStream(Exception exception) : MemoryStream
+        {
+            public override ValueTask<int> ReadAsync(Memory<byte> buffer,
+                CancellationToken cancellationToken = default)
+                => ValueTask.FromException<int>(exception);
+        }
+
+        private sealed class RecordingLogger : ILogger
+        {
+            public List<(LogLevel Level, EventId Event, Exception? Error, string Message)> Entries { get; } = new();
+
+            public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+            public bool IsEnabled(LogLevel logLevel) => true;
+
+            public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+                Func<TState, Exception?, string> formatter)
+                => Entries.Add((logLevel, eventId, exception, formatter(state, exception)));
+        }
+
+        [TestMethod]
+        [DataRow(false, DisplayName = "Wrapped socket exception")]
+        [DataRow(true, DisplayName = "Direct socket exception")]
+        public async Task ReadFrameLogsADisconnectAtDebugWithoutAnException(bool direct)
+        {
+            var reset = new SocketException((int)SocketError.ConnectionReset);
+            using var stream = new FailingReadStream(direct ? reset : new IOException("Connection reset", reset));
+            var logger = new RecordingLogger();
+
+            Assert.IsNull(await Frame.TryRead(stream, logger).ConfigureAwait(false));
+
+            Assert.AreEqual(1, logger.Entries.Count);
+            var entry = logger.Entries[0];
+            Assert.AreEqual(LogLevel.Debug, entry.Level);
+            Assert.AreEqual("WebSocket", entry.Event.Name);
+            Assert.IsNull(entry.Error);
+        }
+
+        [TestMethod]
+        public async Task ReadFrameStillLogsUnexpectedExceptionsAtInformation()
+        {
+            var error = new InvalidOperationException("Unexpected read failure");
+            using var stream = new FailingReadStream(error);
+            var logger = new RecordingLogger();
+
+            Assert.IsNull(await Frame.TryRead(stream, logger).ConfigureAwait(false));
+
+            Assert.AreEqual(1, logger.Entries.Count);
+            var entry = logger.Entries[0];
+            Assert.AreEqual(LogLevel.Information, entry.Level);
+            Assert.AreEqual("WebSocket", entry.Event.Name);
+            Assert.AreEqual("Cannot read frame", entry.Message);
+            Assert.AreSame(error, entry.Error);
+        }
+
+        [TestMethod]
+        public async Task ReadFrameLogsEndOfStreamAtDebugWithoutAnException()
+        {
+            using var stream = new MemoryStream();
+            var logger = new RecordingLogger();
+
+            Assert.IsNull(await Frame.TryRead(stream, logger).ConfigureAwait(false));
+
+            Assert.AreEqual(1, logger.Entries.Count);
+            Assert.AreEqual(LogLevel.Debug, logger.Entries[0].Level);
+            Assert.IsNull(logger.Entries[0].Error);
+        }
+
         // Stream.ReadAsync may return fewer bytes than requested; deliver one byte at a time to make sure
         // Frame.TryRead doesn't mistake slow arrival for a closed connection.
         private sealed class OneByteAtATimeStream(byte[] data) : MemoryStream(data)
