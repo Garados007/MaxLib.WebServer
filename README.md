@@ -114,6 +114,44 @@ After that you can run your programm and open the page
 
 ## Advanced usage
 
+### Service factories
+
+To use constructor injection, pass a factory to `Service.Build<T>` or
+`Service.Build(typeof(T), ...)`. For example, an application using
+`Microsoft.Extensions.DependencyInjection` can register its services and pass
+`GetRequiredService` directly.
+
+```csharp
+using MaxLib.WebServer.Builder;
+using MaxLib.WebServer.Builder.Debugger;
+using Microsoft.Extensions.DependencyInjection;
+
+using var provider = new ServiceCollection()
+    .AddSingleton(TimeProvider.System)
+    .AddSingleton<ClockService>()
+    .BuildServiceProvider();
+
+var routes = Service.Build<ClockService>(provider.GetRequiredService, out var report);
+if (routes == null || report.CountByStatus(BuildReportStatus.Failed) != 0)
+    throw new InvalidOperationException("Clock service failed to build.");
+server.AddWebService(routes);
+// Keep the provider alive until the server has stopped handling requests.
+
+public class ClockService(TimeProvider clock) : Service
+{
+    [Path("/time")]
+    public string Time() => clock.GetUtcNow().ToString("O");
+}
+```
+
+The factory runs once per service type with a usable route in each build. Nested services
+resolve independently. All routes on a type use that instance across concurrent requests,
+so it must be safe to share. The caller or DI container owns disposal. A thrown exception,
+null or incompatible result marks the affected methods as `MethodFactoryFailed` in the report.
+
+Without a factory, each route still gets its own instance from the public parameterless
+constructor and disposes it when the route is disposed.
+
 ### Logging
 
 `MaxLib.WebServer` logs exclusively through the standard

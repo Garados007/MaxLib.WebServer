@@ -11,7 +11,7 @@ namespace MaxLib.WebServer.Builder.Tools
     /// <remarks>
     /// Rule and parameter attributes must not throw from ToString(); build reports use it for labels.
     /// Converters and converter attributes must not throw from ToString(); build reports and logs use
-    /// it. Exceptions thrown by Service constructors and custom converters must have a non-throwing
+    /// it. Exceptions thrown by Service constructors, factories and custom converters must have a non-throwing
     /// ToString(), Message and StackTrace; they are passed to the logger as-is and read when building
     /// reports.
     /// </remarks>
@@ -96,7 +96,7 @@ namespace MaxLib.WebServer.Builder.Tools
             const GeneratorLogFlag code = GeneratorLogFlag.TypeNoConstructor;
             if ((LogBuildWarnings & code) == code)
                 logger.LogInformation(GenerateClassEventId,
-                    "[{Code:X4}] Type {Type} ignored because it has no parameterless constructor",
+                    "[{Code:X4}] Type {Type} ignored because it has no public parameterless constructor and no service factory was supplied",
                     (int)code,
                     type
                 );
@@ -104,7 +104,7 @@ namespace MaxLib.WebServer.Builder.Tools
             {
                 report.Status = BuildReportStatus.Ignored;
                 report.Reason = BuildReasonCode.TypeNoConstructor;
-                report.Message = $"Type {Mark("type", type)} ignored because it has no parameterless constructor";
+                report.Message = $"Type {Mark("type", type)} ignored because it has no public parameterless constructor and no service factory was supplied";
             }
         }
 
@@ -218,13 +218,15 @@ namespace MaxLib.WebServer.Builder.Tools
             }
         }
 
-        private static void LogMethodConstructorThrew(MethodInfo method, Exception exception, MethodReportNode? report)
+        private static void LogMethodActivationFailed(MethodInfo method, Exception exception, MethodReportNode? report, bool viaFactory)
         {
-            const GeneratorLogFlag code = GeneratorLogFlag.MethodConstructorThrew;
+            var code = viaFactory ? GeneratorLogFlag.MethodFactoryFailed : GeneratorLogFlag.MethodConstructorThrew;
             if ((LogBuildWarnings & code) == code)
                 logger.LogInformation(GenerateClassEventId,
                     exception,
-                    "[{Code:X4}] Method {Method} ignored because the constructor of {Type} threw an exception",
+                    viaFactory
+                        ? "[{Code:X4}] Method {Method} ignored because the service factory for {Type} failed"
+                        : "[{Code:X4}] Method {Method} ignored because the constructor of {Type} threw an exception",
                     (int)code,
                     method,
                     method.ReflectedType
@@ -232,8 +234,10 @@ namespace MaxLib.WebServer.Builder.Tools
             if (report != null)
             {
                 report.Status = BuildReportStatus.Failed;
-                report.Reason = BuildReasonCode.MethodConstructorThrew;
-                report.Message = $"Method {Mark("method", method)} ignored because the constructor of {Mark("type", method.ReflectedType)} threw an exception: {exception.Message}";
+                report.Reason = viaFactory ? BuildReasonCode.MethodFactoryFailed : BuildReasonCode.MethodConstructorThrew;
+                report.Message = viaFactory
+                    ? $"Method {Mark("method", method)} ignored because the service factory for {Mark("type", method.ReflectedType)} failed: {exception.Message}"
+                    : $"Method {Mark("method", method)} ignored because the constructor of {Mark("type", method.ReflectedType)} threw an exception: {exception.Message}";
                 report.ExceptionMessage = exception.Message;
                 report.ExceptionStackTrace = exception.StackTrace;
                 report.Exception = exception;
@@ -390,7 +394,8 @@ namespace MaxLib.WebServer.Builder.Tools
         private static int MethodSpecificity(Runtime.MethodService method)
             => method.Rules.OfType<PathAttribute>().FirstOrDefault()?.Specificity ?? 0;
 
-        private static Runtime.ServiceGroup? GenerateClassCore(Type type, TypeReportNode? report)
+        internal static Runtime.ServiceGroup? GenerateClassCore(Type type, TypeReportNode? report,
+            Func<Type, object>? instanceFactory = null)
         {
             var ignore = type.GetCustomAttribute<IgnoreAttribute>();
             if (ignore != null)
@@ -405,8 +410,22 @@ namespace MaxLib.WebServer.Builder.Tools
                 return null;
             }
 
-            var constructor = type.GetConstructor(Type.EmptyTypes);
-            if (constructor == null)
+            // Nested helper types can also be scanned. Only Service subclasses opt into the factory.
+            Lazy<object>? instance = null;
+            if (instanceFactory != null && typeof(Service).IsAssignableFrom(type))
+            {
+                // Resolve after route validation. Lazy also caches a failure so one bad registration
+                // is reported for all affected methods without repeatedly invoking the factory.
+                instance = new Lazy<object>(() =>
+                {
+                    var value = instanceFactory(type);
+                    if (!type.IsInstanceOfType(value))
+                        throw new InvalidOperationException(
+                            $"Expected an instance of {type}, received {value?.GetType().ToString() ?? "null"}.");
+                    return value;
+                });
+            }
+            else if (type.GetConstructor(Type.EmptyTypes) == null)
             {
                 LogTypeNoConstructor(type, report);
                 return null;
@@ -430,7 +449,7 @@ namespace MaxLib.WebServer.Builder.Tools
                         DeclaringType = methodInfo.DeclaringType?.FullName ?? "",
                     }
                     : null;
-                var method = GenerateMethodCore(methodInfo, methodReport);
+                var method = GenerateMethodCore(methodInfo, methodReport, instance);
                 if (method != null)
                     generatedMethods.Add(method);
                 if (methodReport != null)
@@ -451,7 +470,7 @@ namespace MaxLib.WebServer.Builder.Tools
                         TypeFullName = nested.FullName ?? nested.Name,
                     }
                     : null;
-                var service = GenerateClassCore(nested, nestedReport);
+                var service = GenerateClassCore(nested, nestedReport, instanceFactory);
                 if (service != null)
                     group.Add(service);
                 if (nestedReport != null)
@@ -492,7 +511,8 @@ namespace MaxLib.WebServer.Builder.Tools
             return result;
         }
 
-        private static Runtime.MethodService? GenerateMethodCore(MethodInfo method, MethodReportNode? report)
+        private static Runtime.MethodService? GenerateMethodCore(MethodInfo method, MethodReportNode? report,
+            Lazy<object>? instance = null)
         {
             var priorityAttr = method.GetCustomAttribute<PriorityAttribute>();
             var priority = priorityAttr?.Priority ?? WebServicePriority.Normal;
@@ -571,7 +591,7 @@ namespace MaxLib.WebServer.Builder.Tools
 
             try
             {
-                var service = new Runtime.MethodService(rules, parameter, method, result, priority);
+                var service = new Runtime.MethodService(rules, parameter, method, result, priority, instance?.Value);
                 if (report != null)
                 {
                     report.Status = BuildReportStatus.Accepted;
@@ -582,10 +602,10 @@ namespace MaxLib.WebServer.Builder.Tools
             }
             catch (Exception e)
             {
-                var inner = e is TargetInvocationException tie && tie.InnerException != null
+                var inner = instance == null && e is TargetInvocationException tie && tie.InnerException != null
                     ? tie.InnerException
                     : e;
-                LogMethodConstructorThrew(method, inner, report);
+                LogMethodActivationFailed(method, inner, report, instance != null);
                 return null;
             }
         }

@@ -13,9 +13,9 @@ namespace MaxLib.WebServer.Builder
     /// Every public, non-generic instance method of a <see cref="Service" /> subclass becomes a
     /// route; a method without rule attributes matches every request that reaches its group, so
     /// mark helper methods with <see cref="IgnoreAttribute" /> or make them non-public.
-    /// Each route method is invoked on a single instance created at build time and shared by all
-    /// concurrent requests (every method gets its own instance), so do not keep per-request state
-    /// in instance fields.
+    /// By default each route method gets a separate instance at build time. A supplied factory
+    /// shares one instance across the routes of each service type. Both modes reuse instances
+    /// across concurrent requests, so do not keep per-request state in instance fields.
     /// </remarks>
     /// <example>
     /// A Builder Service
@@ -90,6 +90,59 @@ namespace MaxLib.WebServer.Builder
             if (!typeof(Service).IsAssignableFrom(type))
                 return null;
             return Tools.Generator.GenerateClass(type);
+        }
+
+        /// <summary>
+        /// Builds the routes of <typeparamref name="T"/> with a caller-owned service instance.
+        /// </summary>
+        /// <inheritdoc cref="Build(Type, Func{Type, object})"/>
+        public static WebService? Build<T>(Func<Type, object> instanceFactory)
+            where T : Service
+            => Build(typeof(T), instanceFactory);
+
+        /// <summary>
+        /// Builds routes with a caller-owned instance for each service type, including nested services.
+        /// </summary>
+        /// <param name="type">The service type to build.</param>
+        /// <param name="instanceFactory">
+        /// Called once per service type with a usable route during this build. The returned object
+        /// must be assignable to that type. Its owner must keep it alive until requests have
+        /// completed and dispose it afterwards. The generated routes never dispose it.
+        /// </param>
+        /// <returns>The generated service group, or null when the type is rejected.</returns>
+        /// <remarks>
+        /// A factory exception, null result or incompatible object fails the affected routes.
+        /// The group can therefore be empty. Use the overload returning a build report to inspect
+        /// <see cref="BuildReasonCode.MethodFactoryFailed"/> on each affected method.
+        /// </remarks>
+        public static WebService? Build(Type type, Func<Type, object> instanceFactory)
+        {
+            ArgumentNullException.ThrowIfNull(type);
+            ArgumentNullException.ThrowIfNull(instanceFactory);
+            return typeof(Service).IsAssignableFrom(type)
+                ? Tools.Generator.GenerateClassCore(type, null, instanceFactory)
+                : null;
+        }
+
+        /// <summary>
+        /// Builds <typeparamref name="T"/> with a caller-owned instance and reports the result.
+        /// </summary>
+        /// <inheritdoc cref="Build(Type, Func{Type, object}, out BuildReport)"/>
+        public static WebService? Build<T>(Func<Type, object> instanceFactory, out BuildReport report)
+            where T : Service
+            => Build(typeof(T), instanceFactory, out report);
+
+        /// <summary>
+        /// Like <see cref="Build(Type, Func{Type, object})"/>, with a structured build report.
+        /// </summary>
+        /// <param name="type">The service type to build.</param>
+        /// <param name="instanceFactory">The factory supplying caller-owned service instances.</param>
+        /// <param name="report">The build report, including any factory failures.</param>
+        /// <returns>The generated service group, or null when the type is rejected.</returns>
+        public static WebService? Build(Type type, Func<Type, object> instanceFactory, out BuildReport report)
+        {
+            ArgumentNullException.ThrowIfNull(instanceFactory);
+            return BuildWithReport(type, instanceFactory, out report);
         }
 
         /// <summary>
@@ -180,19 +233,21 @@ namespace MaxLib.WebServer.Builder
         /// <param name="report">The build report for <paramref name="type" />.</param>
         /// <returns>the <see cref"WebService" /> if succeed; otherwise null</returns>
         public static WebService? Build(Type type, out BuildReport report)
+            => BuildWithReport(type, null, out report);
+
+        private static WebService? BuildWithReport(Type type, Func<Type, object>? instanceFactory, out BuildReport report)
         {
             ArgumentNullException.ThrowIfNull(type);
             WebService? result;
-            TypeReportNode node;
+            var node = new TypeReportNode { Name = type.Name, TypeFullName = type.FullName ?? type.Name };
             if (!typeof(Service).IsAssignableFrom(type))
             {
-                node = new TypeReportNode { Name = type.Name, TypeFullName = type.FullName ?? type.Name };
                 Tools.Generator.LogTypeNotService(type, node);
                 result = null;
             }
             else
             {
-                result = Tools.Generator.GenerateClass(type, out node);
+                result = Tools.Generator.GenerateClassCore(type, node, instanceFactory);
             }
             report = new BuildReport { Source = type.FullName ?? type.Name };
             report.Roots.Add(node);
