@@ -17,10 +17,19 @@ namespace MaxLib.WebServer.Builder.Runtime
 
         public object MethodClass { get; }
 
+        private readonly bool ownsInstance;
+
         public MethodService(List<Tools.RuleAttributeBase> rules, List<IParameter> parameters,
             MethodInfo method, Func<WebProgressTask, object?, Task> result,
             WebServicePriority priority
         )
+            : this(rules, parameters, method, result, priority, null)
+        {
+        }
+
+        internal MethodService(List<Tools.RuleAttributeBase> rules, List<IParameter> parameters,
+            MethodInfo method, Func<WebProgressTask, object?, Task> result,
+            WebServicePriority priority, object? sharedInstance)
             : base(ServerStage.CreateDocument)
         {
             ArgumentNullException.ThrowIfNull(method);
@@ -28,7 +37,8 @@ namespace MaxLib.WebServer.Builder.Runtime
             Parameters = parameters;
             Method = method;
             Result = result;
-            MethodClass = Activator.CreateInstance(method.ReflectedType!)!;
+            ownsInstance = sharedInstance == null;
+            MethodClass = sharedInstance ?? Activator.CreateInstance(method.ReflectedType!)!;
             Priority = priority;
         }
 
@@ -85,7 +95,7 @@ namespace MaxLib.WebServer.Builder.Runtime
         {
             base.Dispose();
             GC.SuppressFinalize(this);
-            if (MethodClass is IDisposable disposable)
+            if (ownsInstance && MethodClass is IDisposable disposable)
                 disposable.Dispose();
         }
     }

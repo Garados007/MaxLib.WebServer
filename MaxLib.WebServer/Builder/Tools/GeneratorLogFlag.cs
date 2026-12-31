@@ -84,15 +84,19 @@ namespace MaxLib.WebServer.Builder.Tools
         /// </summary>
         MethodConstructorThrew = 0x8000,
         /// <summary>
+        /// The service factory threw or returned an incompatible instance.
+        /// </summary>
+        MethodFactoryFailed = 0x10000,
+        /// <summary>
         /// The default configuration generator logs. This will report anything that is more
         /// difficult to find and has a high probability to be miss configured.
         /// </summary>
         Default = ParamMissingConverterInstance | ParamNoConverterFound | ParamNoCoreConverterFound
             | ResultInvalidConverterType | ResultCannotCreateConverterInstance | ResultNoConverter
-            | MethodConstructorThrew,
+            | MethodConstructorThrew | MethodFactoryFailed,
         /// <summary>
         /// Reports everything
         /// </summary>
-        All = 0xffff,
+        All = 0x1ffff,
     }
 }

@@ -38,20 +38,18 @@ namespace MaxLib.WebServer.Builder.Debugger
         public ResultReportNode? Result { get; set; }
 
         /// <summary>
-        /// Set when <see cref="BuildReasonCode.MethodConstructorThrew" /> applies: the message of
-        /// the exception the declaring type's constructor threw.
+        /// The exception message when a service constructor or instance factory failed.
         /// </summary>
         public string? ExceptionMessage { get; set; }
 
         /// <summary>
-        /// Set when <see cref="BuildReasonCode.MethodConstructorThrew" /> applies: the stack trace
-        /// of the exception the declaring type's constructor threw.
+        /// The exception stack trace when a service constructor or instance factory failed.
         /// </summary>
         public string? ExceptionStackTrace { get; set; }
 
         /// <summary>
-        /// Set when <see cref="BuildReasonCode.MethodConstructorThrew" /> applies: the exception
-        /// the declaring type's constructor threw. Not serialized, since an arbitrary
+        /// The exception when a service constructor or instance factory failed.
+        /// Not serialized, since an arbitrary
         /// <see cref="Exception" /> subclass may not be safely reflectable.
         /// </summary>
         [JsonIgnore]

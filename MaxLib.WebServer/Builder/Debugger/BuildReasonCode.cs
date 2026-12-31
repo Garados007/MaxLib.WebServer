@@ -81,5 +81,9 @@ namespace MaxLib.WebServer.Builder.Debugger
         /// No suitable converter was found or set for the result type of the method.
         /// </summary>
         ResultNoConverter,
+        /// <summary>
+        /// The supplied service factory threw or returned an incompatible instance.
+        /// </summary>
+        MethodFactoryFailed,
     }
 }
